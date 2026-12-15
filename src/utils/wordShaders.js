@@ -39,12 +39,12 @@ export function createWordAtlases(languages) {
     const cellX = col * CELL_W;
     const cellY = row * CELL_H;
 
-    let fontSize = 68;
+    let fontSize = 76;
     ctx.font = `500 ${fontSize}px ${fontStack}`;
     let measured = ctx.measureText(entry.text).width;
     const maxTextWidth = CELL_W - 44;
     if (measured > maxTextWidth) {
-      fontSize = Math.max(22, Math.floor((fontSize * maxTextWidth) / measured));
+      fontSize = Math.max(24, Math.floor((fontSize * maxTextWidth) / measured));
       ctx.font = `500 ${fontSize}px ${fontStack}`;
       measured = ctx.measureText(entry.text).width;
     }
@@ -62,11 +62,13 @@ export function createWordAtlases(languages) {
     ctx.restore();
 
     const paddedW = Math.min(CELL_W - 6, Math.max(56, measured + 26));
+    const paddedH = Math.min(CELL_H - 4, Math.max(48, fontSize * 1.28));
     const u0 = (cx - paddedW * 0.5) / ATLAS_SIZE;
     const uWidth = paddedW / ATLAS_SIZE;
 
-    const vBottom = 1.0 - ((row + 1) * CELL_H) / ATLAS_SIZE;
-    const vHeight = CELL_H / ATLAS_SIZE;
+    const vCenter = 1.0 - (cellY + CELL_H * 0.52) / ATLAS_SIZE;
+    const vHeight = paddedH / ATLAS_SIZE;
+    const vBottom = vCenter - vHeight * 0.5;
 
     uvMeta.push({
       atlasIndex,
@@ -74,7 +76,7 @@ export function createWordAtlases(languages) {
       v0: vBottom,
       uWidth,
       vHeight,
-      aspect: paddedW / CELL_H,
+      aspect: paddedW / paddedH,
     });
   });
 
@@ -158,9 +160,9 @@ export const wordVertexShader = /* glsl */ `
     vec4 mvRoseCenter = modelViewMatrix * vec4(0.0, 0.55, 0.0, 1.0);
     float camDist = max(0.35, -mvCenter.z);
 
-    // Silky fine calligraphic density on full rose, large sharp readable phrases up close
-    float distScale = mix(0.088, 0.098, smoothstep(2.2, 10.0, camDist));
-    float scatterBoost = mix(1.85, 1.0, easeA);
+    // Tight vertical crop around glyph height -> cleaner non-overlapping words
+    float distScale = mix(0.068, 0.078, smoothstep(2.2, 10.0, camDist));
+    float scatterBoost = mix(1.90, 1.0, easeA);
     float wordH = distScale * aScale * scatterBoost;
     float wordW = wordH * aMeta.y;
 
