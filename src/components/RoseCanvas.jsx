@@ -178,7 +178,7 @@ export default function RoseCanvas({
       fragmentShader: wordFragmentShader,
       transparent: true,
       depthTest: true,
-      depthWrite: true,
+      depthWrite: false,
       blending: THREE.NormalBlending,
     });
 
@@ -186,20 +186,20 @@ export default function RoseCanvas({
     mesh.frustumCulled = false;
     scene.add(mesh);
 
-    // Camera choreography keyframes tuned to the rose & stem proportions
+    // Camera choreography keyframes tuned to Nylander rose + compound stem
     const camPosTmp = new THREE.Vector3();
     const camTargetTmp = new THREE.Vector3();
 
     const keyframes = [
       // [time, camPos, targetPos]
-      [0.0, [0.0, -0.4, 10.8], [0.0, -1.45, 0.0]],
-      [2.8, [0.5, -0.5, 9.2], [0.0, -1.45, 0.0]],
-      [5.2, [3.0, 2.2, 7.6], [0.0, -0.65, 0.0]],
-      [9.6, [-1.0, 5.2, 4.6], [0.0, 0.65, 0.0]],
-      [12.4, [-0.45, 2.0, 1.85], [0.0, 0.95, 0.0]],
-      [15.0, [0.75, 1.65, 1.55], [0.0, 0.9, 0.0]],
-      [19.5, [0.35, 0.65, 9.8], [0.0, -1.55, 0.0]],
-      [24.0, [-1.7, 0.85, 9.6], [0.0, -1.55, 0.0]],
+      [0.0, [0.0, -0.35, 10.6], [0.0, -1.45, 0.0]],
+      [2.6, [0.4, -0.5, 9.0], [0.0, -1.45, 0.0]],
+      [5.0, [2.8, 2.4, 7.2], [0.0, -0.55, 0.0]],
+      [9.4, [-0.85, 5.1, 4.3], [0.0, 0.55, 0.0]],
+      [12.2, [-0.45, 2.0, 1.85], [0.0, 0.9, 0.0]],
+      [14.8, [0.75, 1.65, 1.55], [0.0, 0.85, 0.0]],
+      [19.2, [0.35, 0.85, 11.2], [0.0, -2.05, 0.0]],
+      [24.0, [-1.7, 1.05, 11.0], [0.0, -2.05, 0.0]],
     ];
 
     const clock = new THREE.Clock();
@@ -293,13 +293,13 @@ export default function RoseCanvas({
         } else if (st.autoOrbit) {
           // Gentle post-quote orbit around the completed blooming rose
           const orbitAngle = (t - 24.0) * 0.14 - 0.175;
-          const radius = 9.75 * portraitBoost;
+          const radius = 11.15 * portraitBoost;
           camPosTmp.set(
             Math.sin(orbitAngle) * radius,
-            0.85 + Math.sin((t - 24.0) * 0.25) * 0.3,
+            1.05 + Math.sin((t - 24.0) * 0.25) * 0.3,
             Math.cos(orbitAngle) * radius
           );
-          camTargetTmp.set(0.0, -1.55, 0.0);
+          camTargetTmp.set(0.0, -2.05, 0.0);
           const camSmooth = 1.0 - Math.exp(-3.5 * dt);
           camera.position.lerp(camPosTmp, camSmooth);
           controls.target.lerp(camTargetTmp, camSmooth);
