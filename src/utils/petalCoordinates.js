@@ -95,18 +95,18 @@ export function generateRoseCoordinates(languageCount = 117) {
     idx++;
   }
 
-  // Luminous botanical rose palette (vibrant without washing out)
-  const deepWine = [0.38, 0.04, 0.17];
-  const crimsonRose = [0.76, 0.11, 0.36];
-  const velvetRose = [0.96, 0.28, 0.58];
-  const softPetalPink = [1.0, 0.56, 0.78];
-  const blushHighlight = [1.0, 0.82, 0.91];
+  // Luminous botanical rose palette with rounded chalice gradient
+  const deepWine = [0.40, 0.05, 0.18];
+  const crimsonRose = [0.80, 0.12, 0.38];
+  const velvetRose = [0.97, 0.28, 0.58];
+  const softPetalPink = [1.0, 0.58, 0.79];
+  const blushHighlight = [1.0, 0.84, 0.92];
   const silkRim = [1.0, 0.96, 0.99];
 
-  const stemDarkGreen = [0.10, 0.54, 0.26];
-  const stemEmerald = [0.22, 0.88, 0.48];
-  const stemMint = [0.52, 1.0, 0.70];
-  const leafVeinGlow = [0.80, 1.0, 0.88];
+  const stemDarkGreen = [0.12, 0.58, 0.28];
+  const stemEmerald = [0.24, 0.90, 0.50];
+  const stemMint = [0.56, 1.0, 0.72];
+  const leafVeinGlow = [0.82, 1.0, 0.90];
 
   const lLen = Math.hypot(0.35, 0.85, 0.40);
   const lx = 0.35 / lLen;
@@ -114,20 +114,20 @@ export function generateRoseCoordinates(languageCount = 117) {
   const lz = 0.40 / lLen;
 
   // --------------------------------------------------------------------------
-  // 1. 36 TALL CUPPED GARDEN-ROSE PETALS IN 5 WHORLS (19,036 points)
-  //    (Cupped goblet silhouette: ~4.0 wide x ~2.3 tall, never flat pancake)
+  // 1. 36 SCULPTED ROSE CHALICE PETALS IN 5 WHORLS (19,036 points)
+  //    (Taller inner spiral cone + gently stepped outer cup for authentic rose silhouette)
   // --------------------------------------------------------------------------
   const whorls = [
-    // Inner tight spiral heart
-    { count: 6, rBud: 0.08, rBloom: 0.12, tiltBud: 0.04, tiltBloom: 0.14, hBud: 1.60, hBloom: 1.72, arc: 1.18, wScale: 0.52, recurve: 0.08, t0: 0.00, t1: 0.16 },
+    // Inner tall spiral heart rising cleanly above the center
+    { count: 6, rBud: 0.08, rBloom: 0.12, tiltBud: 0.04, tiltBloom: 0.10, hBud: 1.62, hBloom: 2.08, arc: 1.22, wScale: 0.54, recurve: 0.08, t0: 0.00, t1: 0.16 },
     // Inner upright cup
-    { count: 7, rBud: 0.15, rBloom: 0.24, tiltBud: 0.09, tiltBloom: 0.32, hBud: 1.75, hBloom: 1.85, arc: 1.08, wScale: 0.74, recurve: 0.20, t0: 0.16, t1: 0.36 },
+    { count: 7, rBud: 0.15, rBloom: 0.24, tiltBud: 0.09, tiltBloom: 0.28, hBud: 1.76, hBloom: 1.98, arc: 1.12, wScale: 0.78, recurve: 0.22, t0: 0.16, t1: 0.36 },
     // Mid cupped velvet ring
-    { count: 8, rBud: 0.22, rBloom: 0.38, tiltBud: 0.14, tiltBloom: 0.52, hBud: 1.85, hBloom: 1.96, arc: 0.98, wScale: 0.96, recurve: 0.34, t0: 0.36, t1: 0.60 },
+    { count: 8, rBud: 0.22, rBloom: 0.38, tiltBud: 0.14, tiltBloom: 0.48, hBud: 1.85, hBloom: 1.88, arc: 1.02, wScale: 1.02, recurve: 0.36, t0: 0.36, t1: 0.60 },
     // Outer plush cupped ring
-    { count: 8, rBud: 0.29, rBloom: 0.52, tiltBud: 0.19, tiltBloom: 0.72, hBud: 1.92, hBloom: 2.04, arc: 0.88, wScale: 1.14, recurve: 0.46, t0: 0.60, t1: 0.82 },
-    // Outer guard petals (still cupped gracefully upward at 52 deg!)
-    { count: 7, rBud: 0.35, rBloom: 0.64, tiltBud: 0.23, tiltBloom: 0.90, hBud: 1.96, hBloom: 1.98, arc: 0.80, wScale: 1.24, recurve: 0.54, t0: 0.82, t1: 1.00 },
+    { count: 8, rBud: 0.29, rBloom: 0.52, tiltBud: 0.19, tiltBloom: 0.68, hBud: 1.90, hBloom: 1.76, arc: 0.94, wScale: 1.18, recurve: 0.48, t0: 0.60, t1: 0.82 },
+    // Outer guard petals framing the chalice base smoothly
+    { count: 7, rBud: 0.35, rBloom: 0.64, tiltBud: 0.23, tiltBloom: 0.86, hBud: 1.92, hBloom: 1.64, arc: 0.86, wScale: 1.26, recurve: 0.56, t0: 0.82, t1: 1.00 },
   ];
 
   const petals = [];
@@ -224,18 +224,19 @@ export function generateRoseCoordinates(languageCount = 117) {
     };
 
     for (let j = 0; j < count; j++) {
+      // Sample mostly smooth curved top crest & rounded body so side edges stay silky
       const roll = rng();
       let u, v;
-      if (roll < 0.24) {
-        v = 0.82 + 0.18 * Math.pow(rng(), 0.6);
-        u = rng() * 2 - 1;
+      if (roll < 0.28) {
+        v = 0.80 + 0.20 * Math.pow(rng(), 0.6);
+        u = (rng() * 2 - 1) * 0.90;
       } else if (roll < 0.38) {
-        v = 0.18 + 0.82 * rng();
+        v = 0.22 + 0.78 * rng();
         const side = rng() < 0.5 ? -1 : 1;
-        u = side * (0.82 + 0.18 * rng());
+        u = side * (0.76 + 0.18 * rng());
       } else {
         v = 0.08 + 0.92 * Math.pow(rng(), 0.78);
-        u = rng() * 2 - 1;
+        u = (rng() * 2 - 1) * 0.94;
       }
 
       const [bx, by, bz] = evalPetalPoint(u, v, true);
@@ -451,35 +452,35 @@ export function generateRoseCoordinates(languageCount = 117) {
     {
       y: -1.75,
       yaw: 0.24,
-      pitch: -0.18,
+      pitch: -0.08,
       rachisLen: 0.78,
       weight: 0.43,
       leaflets: [
-        { attachT: 1.0, angle: 0.0, len: 1.42, width: 0.52, roll: 0.18 },
-        { attachT: 0.55, angle: 0.85, len: 0.90, width: 0.36, roll: 0.22 },
-        { attachT: 0.55, angle: -0.85, len: 0.90, width: 0.36, roll: -0.10 },
+        { attachT: 1.0, angle: 0.0, len: 1.46, width: 0.54, roll: 0.18 },
+        { attachT: 0.55, angle: 0.85, len: 0.92, width: 0.38, roll: 0.22 },
+        { attachT: 0.55, angle: -0.85, len: 0.92, width: 0.38, roll: -0.10 },
       ],
     },
     {
       y: -2.95,
       yaw: Math.PI - 0.22,
-      pitch: -0.22,
+      pitch: -0.12,
       rachisLen: 0.82,
       weight: 0.43,
       leaflets: [
-        { attachT: 1.0, angle: 0.0, len: 1.48, width: 0.55, roll: -0.18 },
-        { attachT: 0.55, angle: 0.85, len: 0.94, width: 0.38, roll: -0.22 },
-        { attachT: 0.55, angle: -0.85, len: 0.94, width: 0.38, roll: 0.10 },
+        { attachT: 1.0, angle: 0.0, len: 1.52, width: 0.56, roll: -0.18 },
+        { attachT: 0.55, angle: 0.85, len: 0.96, width: 0.40, roll: -0.22 },
+        { attachT: 0.55, angle: -0.85, len: 0.96, width: 0.40, roll: 0.10 },
       ],
     },
     {
       y: -4.05,
       yaw: -0.45,
-      pitch: -0.28,
+      pitch: -0.18,
       rachisLen: 0.50,
       weight: 0.14,
       leaflets: [
-        { attachT: 1.0, angle: 0.0, len: 1.18, width: 0.46, roll: 0.16 },
+        { attachT: 1.0, angle: 0.0, len: 1.22, width: 0.48, roll: 0.16 },
       ],
     },
   ];

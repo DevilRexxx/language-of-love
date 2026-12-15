@@ -14,6 +14,7 @@ export const PHASE_TIMES = {
   bud: 0.0,
   stem: 2.8,
   bloom: 5.2,
+  closeup: 11.2,
   quote: 15.2,
 };
 
@@ -97,7 +98,7 @@ export default function RoseCanvas({
       powerPreference: 'high-performance',
     });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(renderer.domElement);
 
@@ -105,7 +106,7 @@ export default function RoseCanvas({
     controls.enableDamping = true;
     controls.dampingFactor = 0.055;
     controls.enablePan = true;
-    controls.minDistance = 1.2;
+    controls.minDistance = 0.65;
     controls.maxDistance = 26;
     controls.target.set(0, -1.45, 0);
 
@@ -115,8 +116,9 @@ export default function RoseCanvas({
     };
     controls.addEventListener('start', handleControlStart);
 
-    // Build atlases, 22,186 coordinates, and static RGBA32F GPU DataTextures
-    const { textures, uvMeta } = createWordAtlases(languageData);
+    // Build 4x ultra-HD atlases, 22,186 coordinates, and static RGBA32F GPU DataTextures
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+    const { textures, uvMeta } = createWordAtlases(languageData, maxAniso);
     const data = generateRoseCoordinates(languageData.length);
     const dataTextures = createParticleDataTextures(data, uvMeta);
 
@@ -147,6 +149,8 @@ export default function RoseCanvas({
       uCloseupMode: { value: 0 },
       uAtlas0: { value: textures[0] },
       uAtlas1: { value: textures[1] || textures[0] },
+      uAtlas2: { value: textures[2] || textures[0] },
+      uAtlas3: { value: textures[3] || textures[0] },
     };
 
     const material = new THREE.ShaderMaterial({
@@ -370,7 +374,7 @@ export default function RoseCanvas({
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
     };
 
     window.addEventListener('resize', handleResize);

@@ -2,19 +2,19 @@ import * as THREE from 'three';
 
 const ATLAS_SIZE = 2048;
 const COLS = 4;
-const ROWS = 16;
+const ROWS = 8;
 const CELL_W = ATLAS_SIZE / COLS; // 512
-const CELL_H = ATLAS_SIZE / ROWS; // 128
-const CELLS_PER_ATLAS = COLS * ROWS; // 64
+const CELL_H = ATLAS_SIZE / ROWS; // 256 (double vertical resolution!)
+const CELLS_PER_ATLAS = COLS * ROWS; // 32 per atlas -> 4 atlases = 128 slots
 
 export const DATA_TEX_W = 256;
 export const DATA_TEX_H = 96; // 256 * 96 = 24,576 >= 22,186
 
 /**
- * Draws all 117 multilingual phrases into two ultra-crisp 2048x2048 CanvasTextures
- * with ZERO blur/halo smearing and tight glyph bounding boxes.
+ * Draws all 117 multilingual phrases into four ultra-HD 2048x2048 CanvasTextures
+ * (512x256 per cell, up to 144px bold glyphs) so texts stay razor-sharp even on deep zoom.
  */
-export function createWordAtlases(languages) {
+export function createWordAtlases(languages, maxAnisotropy = 4) {
   const atlasCount = Math.ceil(languages.length / CELLS_PER_ATLAS);
   const canvases = [];
   const textures = [];
@@ -42,12 +42,12 @@ export function createWordAtlases(languages) {
     const cellX = col * CELL_W;
     const cellY = row * CELL_H;
 
-    let fontSize = 80;
+    let fontSize = 142;
     ctx.font = `600 ${fontSize}px ${fontStack}`;
     let measured = ctx.measureText(entry.text).width;
-    const maxTextWidth = CELL_W - 40;
+    const maxTextWidth = CELL_W - 36;
     if (measured > maxTextWidth) {
-      fontSize = Math.max(24, Math.floor((fontSize * maxTextWidth) / measured));
+      fontSize = Math.max(40, Math.floor((fontSize * maxTextWidth) / measured));
       ctx.font = `600 ${fontSize}px ${fontStack}`;
       measured = ctx.measureText(entry.text).width;
     }
@@ -62,8 +62,8 @@ export function createWordAtlases(languages) {
     ctx.fillText(entry.text, cx, cy);
     ctx.restore();
 
-    const paddedW = Math.min(CELL_W - 6, Math.max(52, measured + 18));
-    const paddedH = Math.min(CELL_H - 4, Math.max(46, fontSize * 1.24));
+    const paddedW = Math.min(CELL_W - 6, Math.max(72, measured + 20));
+    const paddedH = Math.min(CELL_H - 6, Math.max(76, fontSize * 1.24));
     const u0 = (cx - paddedW * 0.5) / ATLAS_SIZE;
     const uWidth = paddedW / ATLAS_SIZE;
 
@@ -81,12 +81,13 @@ export function createWordAtlases(languages) {
     });
   });
 
+  const aniso = Math.min(8, Math.max(1, maxAnisotropy));
   for (let a = 0; a < atlasCount; a++) {
     const tex = new THREE.CanvasTexture(canvases[a]);
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.magFilter = THREE.LinearFilter;
     tex.generateMipmaps = true;
-    tex.anisotropy = 4;
+    tex.anisotropy = aniso;
     tex.needsUpdate = true;
     textures.push(tex);
   }
@@ -109,10 +110,6 @@ function makeFloatDataTexture(data) {
   return tex;
 }
 
-/**
- * Packs all 22,186 particle attributes into 6 static RGBA32F DataTextures so the
- * CPU only needs to upload an 88 KB sorted aParticleId array for exact back-to-front ordering.
- */
 export function createParticleDataTextures(coords, uvMeta) {
   const texLen = DATA_TEX_W * DATA_TEX_H * 4;
   const scatterArr = new Float32Array(texLen);
@@ -130,22 +127,22 @@ export function createParticleDataTextures(coords, uvMeta) {
     scatterArr[i4] = coords.scatterPos[i3];
     scatterArr[i4 + 1] = coords.scatterPos[i3 + 1];
     scatterArr[i4 + 2] = coords.scatterPos[i3 + 2];
-    scatterArr[i4 + 3] = coords.props[i4 + 3]; // randomPhase
+    scatterArr[i4 + 3] = coords.props[i4 + 3];
 
     budArr[i4] = coords.budPos[i3];
     budArr[i4 + 1] = coords.budPos[i3 + 1];
     budArr[i4 + 2] = coords.budPos[i3 + 2];
-    budArr[i4 + 3] = coords.props[i4 + 1]; // petalOrder
+    budArr[i4 + 3] = coords.props[i4 + 1];
 
     bloomArr[i4] = coords.bloomPos[i3];
     bloomArr[i4 + 1] = coords.bloomPos[i3 + 1];
     bloomArr[i4 + 2] = coords.bloomPos[i3 + 2];
-    bloomArr[i4 + 3] = coords.props[i4 + 2]; // partType
+    bloomArr[i4 + 3] = coords.props[i4 + 2];
 
     colorArr[i4] = coords.colors[i3];
     colorArr[i4 + 1] = coords.colors[i3 + 1];
     colorArr[i4 + 2] = coords.colors[i3 + 2];
-    colorArr[i4 + 3] = coords.props[i4]; // scale
+    colorArr[i4 + 3] = coords.props[i4];
 
     uvArr[i4] = m.u0;
     uvArr[i4 + 1] = m.v0;
@@ -250,14 +247,14 @@ export const wordVertexShader = /* glsl */ `
     vec4 mvCenter = modelViewMatrix * vec4(worldPos, 1.0);
     float camDist = max(0.35, -mvCenter.z);
 
-    // Crisp delicate words on petals (0.052) and slender bright words on stem/leaves (0.036)
-    float petalSize = mix(0.068, 0.052, smoothstep(2.4, 9.5, camDist));
-    float stemSize = mix(0.052, 0.036, smoothstep(2.4, 9.5, camDist));
+    // Clearer readable word height across both full view & close-up view
+    float petalSize = mix(0.076, 0.058, smoothstep(2.2, 9.5, camDist));
+    float stemSize = mix(0.056, 0.040, smoothstep(2.2, 9.5, camDist));
     float distScale = mix(petalSize, stemSize, aPartType);
-    float scatterBoost = mix(2.1, 1.0, easeA);
+    float scatterBoost = mix(2.15, 1.0, easeA);
 
     float wordH = distScale * aScale * scatterBoost;
-    float clampedAspect = min(aMeta.y, mix(5.2, 3.2, aPartType * easeA));
+    float clampedAspect = min(aMeta.y, mix(4.8, 3.0, aPartType * easeA));
     float wordW = wordH * clampedAspect;
 
     vec4 mvPos = mvCenter;
@@ -269,10 +266,10 @@ export const wordVertexShader = /* glsl */ `
     vAtlasIndex = aMeta.x;
     vCamDist = camDist;
 
-    float nearFade = smoothstep(0.24, 0.68, camDist);
-    float farFade = 1.0 - smoothstep(15.0, 26.0, camDist) * 0.45;
+    float nearFade = smoothstep(0.20, 0.62, camDist);
+    float farFade = 1.0 - smoothstep(15.0, 26.0, camDist) * 0.40;
     float stemBoost = mix(1.0, 1.18, uStemFocus * aPartType);
-    float baseAlpha = mix(0.92, 0.86, aPartType);
+    float baseAlpha = mix(0.94, 0.88, aPartType);
 
     vColor = aColor * stemBoost;
     vOpacity = baseAlpha * nearFade * farFade;
@@ -282,6 +279,8 @@ export const wordVertexShader = /* glsl */ `
 export const wordFragmentShader = /* glsl */ `
   uniform sampler2D uAtlas0;
   uniform sampler2D uAtlas1;
+  uniform sampler2D uAtlas2;
+  uniform sampler2D uAtlas3;
   uniform float uCloseupMode;
 
   varying vec2 vUv;
@@ -291,17 +290,22 @@ export const wordFragmentShader = /* glsl */ `
   varying float vCamDist;
 
   void main() {
-    vec4 tex = vAtlasIndex < 0.5
-      ? texture2D(uAtlas0, vUv)
-      : texture2D(uAtlas1, vUv);
+    vec4 tex;
+    if (vAtlasIndex < 0.5) {
+      tex = texture2D(uAtlas0, vUv);
+    } else if (vAtlasIndex < 1.5) {
+      tex = texture2D(uAtlas1, vUv);
+    } else if (vAtlasIndex < 2.5) {
+      tex = texture2D(uAtlas2, vUv);
+    } else {
+      tex = texture2D(uAtlas3, vUv);
+    }
 
-    // Compensate for mipmap alpha attenuation when zoomed out and use pure
-    // straight white glyph color (vColor) so premultiplied mipmaps never darken!
-    float mipGain = mix(1.0, 2.35, smoothstep(3.2, 11.5, vCamDist));
+    float mipGain = mix(1.0, 2.40, smoothstep(3.2, 11.5, vCamDist));
     float alpha = clamp(tex.a * mipGain, 0.0, 1.0) * vOpacity;
 
-    // Gentle close-up depth separation when inside the rose heart
-    float closeupFade = mix(1.0, smoothstep(3.6, 1.4, vCamDist), uCloseupMode);
+    // Gentle close-up depth separation when reading words inside the rose heart
+    float closeupFade = mix(1.0, smoothstep(3.4, 1.35, vCamDist), uCloseupMode);
     alpha *= mix(1.0, 0.14 + 0.86 * closeupFade, uCloseupMode);
 
     if (alpha < 0.04) discard;

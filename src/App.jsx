@@ -32,6 +32,14 @@ export default function App() {
     setSeekRequest({ time: PHASE_TIMES[phase] ?? 0, nonce: Date.now() });
   }, []);
 
+  const handleReadWords = useCallback(() => {
+    setUserControlled(false);
+    setAutoOrbit(true);
+    setQuoteVisible(false);
+    setActivePhase('bloom');
+    setSeekRequest({ time: PHASE_TIMES.closeup, nonce: Date.now() });
+  }, []);
+
   const handleReplay = useCallback(() => {
     setUserControlled(false);
     setAutoOrbit(true);
@@ -70,6 +78,7 @@ export default function App() {
         quoteVisible={quoteVisible}
         userControlled={userControlled}
         onSelectPhase={handleSelectPhase}
+        onReadWords={handleReadWords}
         onReplay={handleReplay}
         onResumeOrbit={handleResumeOrbit}
       />

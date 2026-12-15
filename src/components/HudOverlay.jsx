@@ -10,6 +10,7 @@ export default function HudOverlay({
   quoteVisible,
   userControlled,
   onSelectPhase,
+  onReadWords,
   onReplay,
   onResumeOrbit,
 }) {
@@ -39,6 +40,14 @@ export default function HudOverlay({
 
       {/* Top-Right Minimal Controls */}
       <div className="hud-actions">
+        <button
+          type="button"
+          className="hud-btn"
+          onClick={onReadWords}
+          title="Zoom inside the rose to read the 117 languages"
+        >
+          Read Words
+        </button>
         {userControlled && (
           <button
             type="button"
