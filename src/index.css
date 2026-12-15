@@ -183,6 +183,16 @@ body,
   text-shadow: 0 0 8px rgba(244, 114, 182, 0.85);
 }
 
+.hud-hint {
+  position: absolute;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  right: max(22px, env(safe-area-inset-right));
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.28);
+}
+
 @media (max-width: 600px) {
   .hud-stats {
     top: 16px;

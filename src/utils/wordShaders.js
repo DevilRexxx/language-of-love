@@ -8,8 +8,8 @@ const CELL_H = ATLAS_SIZE / ROWS; // 128
 const CELLS_PER_ATLAS = COLS * ROWS; // 64
 
 /**
- * Draws all 117 multilingual phrases into two high-DPI 2048x2048 CanvasTextures
- * and returns exact UV rects + natural aspect ratios for each phrase.
+ * Draws all 117 multilingual phrases into two crisp 2048x2048 CanvasTextures
+ * with clean pure-white anti-aliased typography and exact tight UV bounds.
  */
 export function createWordAtlases(languages) {
   const atlasCount = Math.ceil(languages.length / CELLS_PER_ATLAS);
@@ -39,13 +39,12 @@ export function createWordAtlases(languages) {
     const cellX = col * CELL_W;
     const cellY = row * CELL_H;
 
-    // Auto-fit font size so even long phrases never clip inside 512x128
-    let fontSize = 54;
+    let fontSize = 76;
     ctx.font = `500 ${fontSize}px ${fontStack}`;
     let measured = ctx.measureText(entry.text).width;
-    const maxTextWidth = CELL_W - 36;
+    const maxTextWidth = CELL_W - 40;
     if (measured > maxTextWidth) {
-      fontSize = Math.max(20, Math.floor((fontSize * maxTextWidth) / measured));
+      fontSize = Math.max(24, Math.floor((fontSize * maxTextWidth) / measured));
       ctx.font = `500 ${fontSize}px ${fontStack}`;
       measured = ctx.measureText(entry.text).width;
     }
@@ -56,20 +55,14 @@ export function createWordAtlases(languages) {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-
-    // Subtle soft glow + crisp pure white text (tinted in shader)
-    ctx.shadowColor = 'rgba(255, 255, 255, 0.48)';
-    ctx.shadowBlur = 5;
     ctx.fillStyle = '#ffffff';
     ctx.fillText(entry.text, cx, cy);
     ctx.restore();
 
-    // Tight horizontal crop around actual glyph width + small glow padding
-    const paddedW = Math.min(CELL_W - 4, Math.max(48, measured + 28));
+    const paddedW = Math.min(CELL_W - 6, Math.max(56, measured + 24));
     const u0 = (cx - paddedW * 0.5) / ATLAS_SIZE;
     const uWidth = paddedW / ATLAS_SIZE;
 
-    // CanvasTexture uses flipY = true by default -> invert row for WebGL V
     const vBottom = 1.0 - ((row + 1) * CELL_H) / ATLAS_SIZE;
     const vHeight = CELL_H / ATLAS_SIZE;
 
@@ -101,10 +94,7 @@ export const wordVertexShader = /* glsl */ `
   attribute vec3 aBudPos;
   attribute vec3 aBloomPos;
   attribute vec3 aColor;
-  attribute float aScale;
-  attribute float aPetalOrder;
-  attribute float aPartType;
-  attribute float aRandomPhase;
+  attribute vec4 aProps; // x: scale, y: petalOrder, z: partType, w: randomPhase
   attribute vec4 aUvRect;
   attribute vec2 aMeta;
 
@@ -112,12 +102,12 @@ export const wordVertexShader = /* glsl */ `
   uniform float uAssemble;
   uniform float uStemFocus;
   uniform float uBloom;
-  uniform float uWordSize;
 
   varying vec2 vUv;
   varying vec3 vColor;
   varying float vAtlasIndex;
   varying float vOpacity;
+  varying float vCamDist;
 
   float easeOutCubic(float t) {
     float inv = 1.0 - t;
@@ -137,37 +127,37 @@ export const wordVertexShader = /* glsl */ `
   }
 
   void main() {
-    // Stagger assembly slightly per particle for fluid swirl convergence
+    float aScale = aProps.x;
+    float aPetalOrder = aProps.y;
+    float aPartType = aProps.z;
+    float aRandomPhase = aProps.w;
+
     float stagger = aPartType * 0.06 + (1.0 - aPetalOrder) * 0.08;
     float localAssemble = clamp((uAssemble * 1.18 - stagger), 0.0, 1.0);
     float easeA = easeOutCubic(localAssemble);
 
-    // Staggered outer-to-inner petal bloom
     float bloomDelay = aPetalOrder * 0.34;
     float localBloom = clamp((uBloom * 1.34 - bloomDelay), 0.0, 1.0);
     float easeB = easeInOutCubic(localBloom);
 
-    // Interpolate bud -> bloom, then scatter -> flower
     vec3 flowerPos = mix(aBudPos, aBloomPos, easeB);
 
-    // Organic gentle breathing & breeze once formed
-    float breezeAmp = (0.015 + 0.014 * (1.0 - aPetalOrder)) * easeA;
+    float breezeAmp = (0.011 + 0.011 * (1.0 - aPetalOrder)) * easeA;
     flowerPos.x += sin(uTime * 1.15 + aRandomPhase + flowerPos.y * 0.65) * breezeAmp;
     flowerPos.z += cos(uTime * 0.95 + aRandomPhase * 1.3 + flowerPos.x * 0.55) * breezeAmp;
     flowerPos.y += sin(uTime * 1.4 + aRandomPhase) * breezeAmp * 0.5;
 
-    // Swirl scatter position into assembled bud/stem
-    float swirlAngle = (1.0 - easeA) * (2.6 + (aRandomPhase - 3.14) * 0.35);
+    float swirlAngle = (1.0 - easeA) * (2.5 + (aRandomPhase - 3.14) * 0.35);
     vec3 swirledScatter = rotateY(aScatterPos, swirlAngle);
     vec3 worldPos = mix(swirledScatter, flowerPos, easeA);
 
-    // View-space billboarding so every phrase faces camera horizontally
     vec4 mvCenter = modelViewMatrix * vec4(worldPos, 1.0);
     float camDist = max(0.35, -mvCenter.z);
 
-    // Subtle scatter scale -> crisp floral scale
-    float scatterBoost = mix(1.45, 1.0, easeA);
-    float wordH = uWordSize * aScale * scatterBoost;
+    // Delicate calligraphic lace at full portrait (~0.098), crisp readable phrases up close (~0.09)
+    float distScale = mix(0.088, 0.106, smoothstep(2.4, 10.0, camDist));
+    float scatterBoost = mix(1.65, 1.0, easeA);
+    float wordH = distScale * aScale * scatterBoost;
     float wordW = wordH * aMeta.y;
 
     vec4 mvPos = mvCenter;
@@ -175,38 +165,46 @@ export const wordVertexShader = /* glsl */ `
 
     gl_Position = projectionMatrix * mvPos;
 
-    // Map unit quad UV [0..1] into the phrase's tight atlas cell rect
     vUv = aUvRect.xy + uv * aUvRect.zw;
     vAtlasIndex = aMeta.x;
+    vCamDist = camDist;
 
-    // Depth & focus shading: keep inner rose luminous without blowing out to pure white
-    float distFade = smoothstep(0.18, 0.75, camDist);
-    float farFade = 1.0 - smoothstep(18.0, 30.0, camDist) * 0.55;
-    float stemBoost = mix(1.0, 1.18, uStemFocus * aPartType);
-    float scatterFade = mix(0.62, 0.88, easeA);
+    float nearFade = smoothstep(0.24, 0.72, camDist);
+    float farFade = 1.0 - smoothstep(15.0, 26.0, camDist) * 0.45;
+    float stemBoost = mix(1.0, 1.24, uStemFocus * aPartType);
+    float scatterFade = mix(0.85, 0.95, easeA);
 
     vColor = aColor * stemBoost;
-    vOpacity = scatterFade * distFade * farFade;
+    vOpacity = scatterFade * nearFade * farFade;
   }
 `;
 
 export const wordFragmentShader = /* glsl */ `
   uniform sampler2D uAtlas0;
   uniform sampler2D uAtlas1;
+  uniform float uCloseupMode;
 
   varying vec2 vUv;
   varying vec3 vColor;
   varying float vAtlasIndex;
   varying float vOpacity;
+  varying float vCamDist;
 
   void main() {
     vec4 tex = vAtlasIndex < 0.5
       ? texture2D(uAtlas0, vUv)
       : texture2D(uAtlas1, vUv);
 
-    float alpha = tex.a * vOpacity;
-    if (alpha < 0.02) discard;
+    // Boost mipmap alpha slightly when zoomed out so delicate letters stay crisp
+    float mipBoost = mix(1.0, 1.65, smoothstep(4.2, 10.5, vCamDist));
+    float alpha = clamp(tex.a * mipBoost, 0.0, 1.0) * vOpacity;
 
-    gl_FragColor = vec4(tex.rgb * vColor, alpha);
+    // During close-up dive inside the rose heart, dim distant background words
+    // so foreground multilingual sentences read with crystal clarity
+    float closeupDim = mix(1.0, mix(0.22, 1.0, smoothstep(3.8, 1.6, vCamDist)), uCloseupMode);
+
+    if (alpha < 0.28) discard;
+
+    gl_FragColor = vec4(tex.rgb * vColor * closeupDim, alpha * closeupDim);
   }
 `;

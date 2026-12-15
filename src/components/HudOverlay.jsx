@@ -82,6 +82,9 @@ export default function HudOverlay({
           );
         })}
       </nav>
+
+      {/* Bottom-Right Subtle Interaction Hint */}
+      <div className="hud-hint">Drag · Zoom</div>
     </div>
   );
 }

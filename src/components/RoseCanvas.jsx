@@ -43,8 +43,13 @@ export default function RoseCanvas({
   onUserInteract,
 }) {
   const containerRef = useRef(null);
+  const initialT =
+    typeof window !== 'undefined'
+      ? Number(new URLSearchParams(window.location.search).get('t')) || 0
+      : 0;
+
   const stateRef = useRef({
-    timelineTime: 0,
+    timelineTime: initialT,
     userControlled: false,
     autoOrbit: true,
     lastPhase: 'bud',
@@ -145,20 +150,8 @@ export default function RoseCanvas({
       new THREE.InstancedBufferAttribute(data.colors, 3)
     );
     geometry.setAttribute(
-      'aScale',
-      new THREE.InstancedBufferAttribute(data.scales, 1)
-    );
-    geometry.setAttribute(
-      'aPetalOrder',
-      new THREE.InstancedBufferAttribute(data.petalOrder, 1)
-    );
-    geometry.setAttribute(
-      'aPartType',
-      new THREE.InstancedBufferAttribute(data.partType, 1)
-    );
-    geometry.setAttribute(
-      'aRandomPhase',
-      new THREE.InstancedBufferAttribute(data.randomPhase, 1)
+      'aProps',
+      new THREE.InstancedBufferAttribute(data.props, 4)
     );
     geometry.setAttribute(
       'aUvRect',
@@ -174,7 +167,7 @@ export default function RoseCanvas({
       uAssemble: { value: 0 },
       uStemFocus: { value: 0 },
       uBloom: { value: 0 },
-      uWordSize: { value: 0.088 },
+      uCloseupMode: { value: 0 },
       uAtlas0: { value: textures[0] },
       uAtlas1: { value: textures[1] || textures[0] },
     };
@@ -185,7 +178,7 @@ export default function RoseCanvas({
       fragmentShader: wordFragmentShader,
       transparent: true,
       depthTest: true,
-      depthWrite: false,
+      depthWrite: true,
       blending: THREE.NormalBlending,
     });
 
@@ -193,20 +186,20 @@ export default function RoseCanvas({
     mesh.frustumCulled = false;
     scene.add(mesh);
 
-    // Camera choreography keyframes
+    // Camera choreography keyframes tuned to the rose & stem proportions
     const camPosTmp = new THREE.Vector3();
     const camTargetTmp = new THREE.Vector3();
 
     const keyframes = [
       // [time, camPos, targetPos]
-      [0.0, [0.0, -0.3, 13.8], [0.0, -1.2, 0.0]],
-      [2.8, [0.4, -0.6, 10.6], [0.0, -1.4, 0.0]],
-      [5.2, [3.2, 3.4, 8.6], [0.0, -0.2, 0.0]],
-      [9.6, [-1.2, 6.4, 5.2], [0.0, 0.85, 0.0]],
-      [12.4, [-0.55, 2.25, 2.05], [0.0, 1.15, 0.0]],
-      [15.0, [0.85, 1.85, 1.75], [0.0, 1.1, 0.0]],
-      [19.5, [0.4, 1.1, 11.4], [0.0, -1.45, 0.0]],
-      [24.0, [-2.2, 1.35, 11.2], [0.0, -1.45, 0.0]],
+      [0.0, [0.0, -0.4, 10.8], [0.0, -1.45, 0.0]],
+      [2.8, [0.5, -0.5, 9.2], [0.0, -1.45, 0.0]],
+      [5.2, [3.0, 2.2, 7.6], [0.0, -0.65, 0.0]],
+      [9.6, [-1.0, 5.2, 4.6], [0.0, 0.65, 0.0]],
+      [12.4, [-0.45, 2.0, 1.85], [0.0, 0.95, 0.0]],
+      [15.0, [0.75, 1.65, 1.55], [0.0, 0.9, 0.0]],
+      [19.5, [0.35, 0.65, 9.8], [0.0, -1.55, 0.0]],
+      [24.0, [-1.7, 0.85, 9.6], [0.0, -1.55, 0.0]],
     ];
 
     const clock = new THREE.Clock();
@@ -231,6 +224,10 @@ export default function RoseCanvas({
       uniforms.uAssemble.value = assembleProgress;
       uniforms.uStemFocus.value = stemFocus;
       uniforms.uBloom.value = bloomProgress;
+
+      // Enable soft background-word dimming whenever camera is zoomed inside the flower
+      const camTargetDist = camera.position.distanceTo(controls.target);
+      uniforms.uCloseupMode.value = smoothstep(5.0, 2.4, camTargetDist);
 
       // 2. HUD counters & phase updates
       let currentPhase = 'bud';
@@ -290,20 +287,22 @@ export default function RoseCanvas({
             camPosTmp.sub(camTargetTmp).multiplyScalar(scale).add(camTargetTmp);
           }
 
-          camera.position.lerp(camPosTmp, 0.08);
-          controls.target.lerp(camTargetTmp, 0.08);
+          const camSmooth = 1.0 - Math.exp(-5.5 * dt);
+          camera.position.lerp(camPosTmp, camSmooth);
+          controls.target.lerp(camTargetTmp, camSmooth);
         } else if (st.autoOrbit) {
           // Gentle post-quote orbit around the completed blooming rose
-          const orbitAngle = (t - 24.0) * 0.14 - 0.19;
-          const radius = 11.4 * portraitBoost;
+          const orbitAngle = (t - 24.0) * 0.14 - 0.175;
+          const radius = 9.75 * portraitBoost;
           camPosTmp.set(
             Math.sin(orbitAngle) * radius,
-            1.35 + Math.sin((t - 24.0) * 0.25) * 0.35,
+            0.85 + Math.sin((t - 24.0) * 0.25) * 0.3,
             Math.cos(orbitAngle) * radius
           );
-          camTargetTmp.set(0.0, -1.45, 0.0);
-          camera.position.lerp(camPosTmp, 0.05);
-          controls.target.lerp(camTargetTmp, 0.05);
+          camTargetTmp.set(0.0, -1.55, 0.0);
+          const camSmooth = 1.0 - Math.exp(-3.5 * dt);
+          camera.position.lerp(camPosTmp, camSmooth);
+          controls.target.lerp(camTargetTmp, camSmooth);
         }
       }
 
