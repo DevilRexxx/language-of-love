@@ -1,10 +1,9 @@
 export const TOTAL_SENTENCES = 22186;
 
-const PETAL_POINTS = 18230;
-const PISTIL_POINTS = 120;
-const CALYX_POINTS = 750;
-const STEM_POINTS = 1200;
-const LEAF_POINTS = 1886; // 18230 + 120 + 750 + 1200 + 1886 = 22186
+const PETAL_POINTS = 19036;
+const CALYX_POINTS = 550;
+const STEM_POINTS = 750;
+const LEAF_POINTS = 1850; // 19036 + 550 + 750 + 1850 = 22186
 
 function createRng(seed = 22186) {
   let a = seed >>> 0;
@@ -34,18 +33,18 @@ function mixRgb(c1, c2, t) {
 }
 
 function stemCenter(y) {
-  const dy = y + 0.45;
+  const dy = y + 0.35;
   return {
-    x: 0.16 * Math.sin(dy * 0.65),
-    z: 0.10 * Math.cos(dy * 0.52) - 0.10,
+    x: 0.14 * Math.sin(dy * 0.65),
+    z: 0.08 * Math.cos(dy * 0.52) - 0.08,
   };
 }
 
 /**
  * Generates exact 22,186 3D coordinates + attributes:
- * - 34 sculpted, cylindrically-cupped, velvet-curled rose petals across 5 whorls
- * - 5 pointed calyx sepals + swollen green receptacle + center pistil
- * - Curved thorny stem + 2 detailed compound rose leaf branches with herringbone veins & serrated margins
+ * - 36 lush, tall, cupped garden-rose petals across 5 overlapping whorls
+ * - 5 pointed emerald calyx sepals + slender S-curved thorny stem
+ * - 2 graceful compound veined rose leaf branches + lower accent leaf
  */
 export function generateRoseCoordinates(languageCount = 117) {
   const rng = createRng(11722186);
@@ -96,17 +95,17 @@ export function generateRoseCoordinates(languageCount = 117) {
     idx++;
   }
 
-  // Rich botanical rose palette with strong velvet shadow -> glowing rim contrast
-  const deepWine = [0.24, 0.02, 0.11];
-  const crimsonRose = [0.66, 0.07, 0.29];
+  // Velvet botanical rose palette
+  const deepWine = [0.22, 0.02, 0.10];
+  const crimsonRose = [0.64, 0.07, 0.28];
   const velvetRose = [0.92, 0.22, 0.52];
   const softPetalPink = [0.99, 0.50, 0.74];
   const blushHighlight = [1.0, 0.78, 0.89];
   const silkRim = [1.0, 0.94, 0.98];
 
-  const stemDarkGreen = [0.06, 0.40, 0.19];
-  const stemEmerald = [0.16, 0.78, 0.41];
-  const stemMint = [0.42, 0.95, 0.62];
+  const stemDarkGreen = [0.06, 0.42, 0.20];
+  const stemEmerald = [0.16, 0.80, 0.42];
+  const stemMint = [0.44, 0.95, 0.64];
   const leafVeinGlow = [0.76, 1.0, 0.84];
 
   const lLen = Math.hypot(0.35, 0.85, 0.40);
@@ -115,19 +114,20 @@ export function generateRoseCoordinates(languageCount = 117) {
   const lz = 0.40 / lLen;
 
   // --------------------------------------------------------------------------
-  // 1. 34 SCULPTED CUPPED ROSE PETALS IN 5 BOTANICAL WHORLS (18,230 points)
+  // 1. 36 TALL CUPPED GARDEN-ROSE PETALS IN 5 WHORLS (19,036 points)
+  //    (Cupped goblet silhouette: ~4.0 wide x ~2.3 tall, never flat pancake)
   // --------------------------------------------------------------------------
   const whorls = [
-    // Inner tight spiral cone
-    { count: 6, rBud: 0.10, rBloom: 0.16, tiltBud: 0.04, tiltBloom: 0.18, hBud: 1.55, hBloom: 1.50, arc: 1.15, wScale: 0.58, recurve: 0.10, t0: 0.00, t1: 0.18 },
-    // Inner cupped ring
-    { count: 7, rBud: 0.18, rBloom: 0.34, tiltBud: 0.10, tiltBloom: 0.42, hBud: 1.75, hBloom: 1.72, arc: 1.05, wScale: 0.84, recurve: 0.26, t0: 0.18, t1: 0.38 },
-    // Middle full velvet petals
-    { count: 8, rBud: 0.26, rBloom: 0.56, tiltBud: 0.16, tiltBloom: 0.68, hBud: 1.90, hBloom: 1.94, arc: 0.92, wScale: 1.12, recurve: 0.42, t0: 0.38, t1: 0.62 },
-    // Outer plush petals
-    { count: 7, rBud: 0.34, rBloom: 0.78, tiltBud: 0.22, tiltBloom: 0.94, hBud: 2.02, hBloom: 2.12, arc: 0.82, wScale: 1.36, recurve: 0.55, t0: 0.62, t1: 0.82 },
-    // Guard skirt petals
-    { count: 6, rBud: 0.42, rBloom: 0.98, tiltBud: 0.27, tiltBloom: 1.18, hBud: 2.08, hBloom: 2.18, arc: 0.74, wScale: 1.52, recurve: 0.62, t0: 0.82, t1: 1.00 },
+    // Inner tight spiral heart
+    { count: 6, rBud: 0.08, rBloom: 0.12, tiltBud: 0.04, tiltBloom: 0.14, hBud: 1.60, hBloom: 1.72, arc: 1.18, wScale: 0.52, recurve: 0.08, t0: 0.00, t1: 0.16 },
+    // Inner upright cup
+    { count: 7, rBud: 0.15, rBloom: 0.24, tiltBud: 0.09, tiltBloom: 0.32, hBud: 1.75, hBloom: 1.85, arc: 1.08, wScale: 0.74, recurve: 0.20, t0: 0.16, t1: 0.36 },
+    // Mid cupped velvet ring
+    { count: 8, rBud: 0.22, rBloom: 0.38, tiltBud: 0.14, tiltBloom: 0.52, hBud: 1.85, hBloom: 1.96, arc: 0.98, wScale: 0.96, recurve: 0.34, t0: 0.36, t1: 0.60 },
+    // Outer plush cupped ring
+    { count: 8, rBud: 0.29, rBloom: 0.52, tiltBud: 0.19, tiltBloom: 0.72, hBud: 1.92, hBloom: 2.04, arc: 0.88, wScale: 1.14, recurve: 0.46, t0: 0.60, t1: 0.82 },
+    // Outer guard petals (still cupped gracefully upward at 52 deg!)
+    { count: 7, rBud: 0.35, rBloom: 0.64, tiltBud: 0.23, tiltBloom: 0.90, hBud: 1.96, hBloom: 1.98, arc: 0.80, wScale: 1.24, recurve: 0.54, t0: 0.82, t1: 1.00 },
   ];
 
   const petals = [];
@@ -141,7 +141,7 @@ export function generateRoseCoordinates(languageCount = 117) {
       const azimuth =
         globalPetalIdx * goldenAngle +
         wi * 0.45 +
-        (rng() - 0.5) * 0.08;
+        (rng() - 0.5) * 0.07;
       petals.push({
         wh,
         t,
@@ -167,49 +167,46 @@ export function generateRoseCoordinates(languageCount = 117) {
     const { wh, t, azimuth, seedOffset } = petal;
 
     const evalPetalPoint = (u, v, isBud) => {
-      // Classic obovate rose petal silhouette: pinched base -> wide rounded crown
       const widthEnv =
-        Math.pow(Math.sin(v * Math.PI * 0.88), 0.55) *
+        Math.pow(Math.sin(v * Math.PI * 0.88), 0.56) *
         (0.28 + 0.72 * Math.sin(v * Math.PI * 0.55));
-      // Subtle heart-shaped cleft at very top center of petal
       const topCleft =
-        1.0 - 0.055 * Math.exp(-u * u * 18.0) * Math.pow(v, 3.0);
+        1.0 - 0.05 * Math.exp(-u * u * 18.0) * Math.pow(v, 3.0);
 
       const height = isBud ? wh.hBud : wh.hBloom;
       const tilt = isBud ? wh.tiltBud : wh.tiltBloom;
       const rBase = isBud ? wh.rBud : wh.rBloom;
-      const wScale = (isBud ? 0.52 * wh.wScale : wh.wScale) * widthEnv;
-      const yBase = isBud ? -0.22 + 0.14 * (1 - t) : -0.34 + 0.46 * (1 - t);
+      const wScale = (isBud ? 0.50 * wh.wScale : wh.wScale) * widthEnv;
+      const yBase = isBud ? -0.20 + 0.14 * (1 - t) : -0.32 + 0.48 * (1 - t);
 
-      // Cylindrical arc wrapping around the rose center so each petal genuinely cups inward
       const arcAngle = u * wh.arc * widthEnv * (isBud ? 0.85 : 1.0);
-      const cupRadius = Math.max(0.32, (isBud ? 0.55 : 0.85) + rBase * 0.65);
+      const cupRadius = Math.max(0.30, (isBud ? 0.50 : 0.78) + rBase * 0.65);
 
-      let localX = Math.sin(arcAngle) * cupRadius * (wScale / (wh.arc * cupRadius * 0.55 + 0.25));
-      let localZ = -(1 - Math.cos(arcAngle)) * cupRadius * (isBud ? 0.95 : 0.78);
+      const localX =
+        Math.sin(arcAngle) *
+        cupRadius *
+        (wScale / (wh.arc * cupRadius * 0.55 + 0.24));
+      let localZ = -(1 - Math.cos(arcAngle)) * cupRadius * (isBud ? 0.95 : 0.82);
 
-      // Longitudinal belly cup (bulges gently outward around v = 0.5)
-      localZ += Math.sin(v * Math.PI) * (isBud ? 0.12 : 0.22);
+      // Gentle belly swell
+      localZ += Math.sin(v * Math.PI) * (isBud ? 0.10 : 0.19);
 
-      // Bud tip curls inward to seal the bud; bloom lip rolls gracefully outward
       if (isBud) {
-        if (v > 0.52) {
-          const closeAmt = Math.pow((v - 0.52) / 0.48, 1.85);
-          localZ -= closeAmt * (0.24 + 0.16 * (1 - t));
+        if (v > 0.50) {
+          const closeAmt = Math.pow((v - 0.50) / 0.50, 1.85);
+          localZ -= closeAmt * (0.22 + 0.16 * (1 - t));
         }
       } else {
-        if (v > 0.66) {
-          const lip = Math.pow((v - 0.66) / 0.34, 1.8);
-          localZ += lip * wh.recurve * (1.0 - 0.28 * u * u);
+        if (v > 0.68) {
+          const lip = Math.pow((v - 0.68) / 0.32, 1.8);
+          localZ += lip * wh.recurve * (1.0 - 0.25 * u * u);
         }
       }
 
-      // Organic velvet ruffle wave along the top rim
       const ruffle =
-        Math.sin(u * Math.PI * 2.5 + seedOffset) * 0.045 * Math.pow(v, 2.2);
+        Math.sin(u * Math.PI * 2.5 + seedOffset) * 0.04 * Math.pow(v, 2.2);
       const localY = v * height * topCleft + ruffle;
 
-      // Tilt petal outward around base hinge
       const cosT = Math.cos(tilt);
       const sinT = Math.sin(tilt);
       const tiltedY = localY * cosT - localZ * sinT;
@@ -227,7 +224,6 @@ export function generateRoseCoordinates(languageCount = 117) {
     };
 
     for (let j = 0; j < count; j++) {
-      // Sample 38% along the glowing rounded rim & side edges so every petal border pops
       const roll = rng();
       let u, v;
       if (roll < 0.24) {
@@ -245,7 +241,6 @@ export function generateRoseCoordinates(languageCount = 117) {
       const [bx, by, bz] = evalPetalPoint(u, v, true);
       const [fx, fy, fz] = evalPetalPoint(u, v, false);
 
-      // Finite-difference 3D surface normal on bloomed petal
       const pU1 = evalPetalPoint(Math.min(1, u + 0.03), v, false);
       const pU0 = evalPetalPoint(Math.max(-1, u - 0.03), v, false);
       const pV1 = evalPetalPoint(u, Math.min(1, v + 0.03), false);
@@ -273,14 +268,12 @@ export function generateRoseCoordinates(languageCount = 117) {
 
       const nDotL = clamp(nx * lx + ny * ly + nz * lz, 0, 1);
 
-      // Horizontal swirling scatter bands at t = 0
       const bandRadius = 1.5 + Math.pow(rng(), 0.55) * 11.2;
       const bandAngle = rng() * Math.PI * 2;
       const sx = Math.cos(bandAngle) * bandRadius + (rng() - 0.5) * 2.2;
       const sz = Math.sin(bandAngle) * bandRadius * 0.56 + (rng() - 0.5) * 2.0;
       const sy = -1.2 + rng() * 6.4 + Math.sin(bandRadius * 0.45) * 0.65;
 
-      // Crisp rim & deep pocket contrast
       const edgeProx = Math.max(
         clamp((v - 0.76) / 0.24, 0, 1),
         clamp((Math.abs(u) - 0.78) / 0.22, 0, 1) * 0.75
@@ -309,8 +302,8 @@ export function generateRoseCoordinates(languageCount = 117) {
         r: clamp(shaded[0] * lumJitter, 0, 1),
         g: clamp(shaded[1] * lumJitter, 0, 1),
         b: clamp(shaded[2] * lumJitter, 0, 1),
-        scale: 0.74 + rng() * 0.42 + edgeProx * 0.16,
-        order: 1 - t, // outer petals (t~1 -> order~0) bloom first!
+        scale: 0.78 + rng() * 0.40 + edgeProx * 0.14,
+        order: 1 - t,
         part: 0,
         langIdx: idx % languageCount,
       });
@@ -318,76 +311,50 @@ export function generateRoseCoordinates(languageCount = 117) {
   }
 
   // --------------------------------------------------------------------------
-  // 1B. LUMINOUS CENTER EYE / PISTIL (120 points)
+  // 2. COMPACT CALYX & 5 POINTED SEPALS (550 points)
   // --------------------------------------------------------------------------
-  for (let i = 0; i < PISTIL_POINTS; i++) {
-    const r = Math.pow(rng(), 0.7) * 0.13;
-    const a = rng() * Math.PI * 2;
-    const px = Math.cos(a) * r;
-    const pz = Math.sin(a) * r;
-    const pyBud = 1.05 + rng() * 0.20;
-    const pyBloom = 1.15 + rng() * 0.18;
-
-    const col = mixRgb(stemEmerald, leafVeinGlow, 0.55 + rng() * 0.45);
-    pushPoint({
-      sx: (rng() - 0.5) * 6,
-      sy: 0.8 + rng() * 2.4,
-      sz: (rng() - 0.5) * 6,
-      bx: px, by: pyBud, bz: pz,
-      fx: px, fy: pyBloom, fz: pz,
-      r: col[0], g: col[1], b: col[2],
-      scale: 0.65 + rng() * 0.25,
-      order: 0.95,
-      part: 1,
-      langIdx: idx % languageCount,
-    });
-  }
-
-  // --------------------------------------------------------------------------
-  // 2. CALYX & RECEPTACLE (750 points)
-  // --------------------------------------------------------------------------
-  const receptacleCount = 210;
+  const receptacleCount = 150;
   for (let i = 0; i < receptacleCount; i++) {
     const v = rng();
     const theta = rng() * Math.PI * 2;
-    const bulbProfile = 0.11 + 0.26 * Math.sin(v * Math.PI * 0.84);
+    const bulbProfile = 0.07 + 0.18 * Math.sin(v * Math.PI * 0.84);
     const r = bulbProfile * (0.85 + 0.15 * rng());
-    const y = -0.58 + v * 0.44;
-    const c = stemCenter(-0.54);
+    const y = -0.46 + v * 0.32;
+    const c = stemCenter(-0.42);
     const x = c.x + Math.cos(theta) * r;
     const z = c.z + Math.sin(theta) * r;
 
     const col = mixRgb(stemDarkGreen, stemEmerald, 0.45 + 0.55 * v);
     pushPoint({
-      sx: (rng() - 0.5) * 11,
-      sy: -4.2 + rng() * 3.6,
+      sx: (rng() - 0.5) * 10,
+      sy: -4.2 + rng() * 3.5,
       sz: (rng() - 0.5) * 8,
       bx: x, by: y, bz: z,
       fx: x, fy: y, fz: z,
       r: col[0], g: col[1], b: col[2],
-      scale: 0.78 + rng() * 0.34,
+      scale: 0.72 + rng() * 0.28,
       order: 0.15,
       part: 1,
       langIdx: idx % languageCount,
     });
   }
 
-  const sepalCount = CALYX_POINTS - receptacleCount; // 540
+  const sepalCount = CALYX_POINTS - receptacleCount; // 400
   for (let i = 0; i < sepalCount; i++) {
     const sepalIdx = i % 5;
     const baseAngle = (sepalIdx * Math.PI * 2) / 5 + 0.28;
     const v = Math.pow(rng(), 0.75);
     const u = rng() * 2 - 1;
     const sepalW =
-      (1 - Math.pow(v, 0.8)) * 0.24 * Math.sin(v * Math.PI * 0.85 + 0.25);
+      (1 - Math.pow(v, 0.8)) * 0.16 * Math.sin(v * Math.PI * 0.85 + 0.25);
 
-    const c = stemCenter(-0.52);
-    const rBud = 0.32 + v * 0.25;
-    const yBud = -0.44 + v * 1.18;
+    const c = stemCenter(-0.42);
+    const rBud = 0.24 + v * 0.20;
+    const yBud = -0.36 + v * 0.95;
 
-    const bloomAngle = 1.18 + v * 0.86;
-    const rBloom = 0.34 + Math.sin(bloomAngle) * (v * 1.32);
-    const yBloom = -0.44 + Math.cos(bloomAngle) * (v * 1.14);
+    const bloomAngle = 1.25 + v * 0.78;
+    const rBloom = 0.24 + Math.sin(bloomAngle) * (v * 0.98);
+    const yBloom = -0.36 + Math.cos(bloomAngle) * (v * 0.86);
 
     const cosA = Math.cos(baseAngle);
     const sinA = Math.sin(baseAngle);
@@ -402,13 +369,13 @@ export function generateRoseCoordinates(languageCount = 117) {
 
     const col = mixRgb(stemEmerald, stemMint, v * 0.9);
     pushPoint({
-      sx: (rng() - 0.5) * 12,
-      sy: -5.0 + rng() * 4.0,
-      sz: (rng() - 0.5) * 9,
+      sx: (rng() - 0.5) * 11,
+      sy: -5.0 + rng() * 3.8,
+      sz: (rng() - 0.5) * 8,
       bx, by, bz,
       fx, fy, fz,
       r: col[0], g: col[1], b: col[2],
-      scale: 0.78 + rng() * 0.36,
+      scale: 0.72 + rng() * 0.28,
       order: 0.18,
       part: 1,
       langIdx: idx % languageCount,
@@ -416,61 +383,61 @@ export function generateRoseCoordinates(languageCount = 117) {
   }
 
   // --------------------------------------------------------------------------
-  // 3. STEM & THORNS (1,200 points)
+  // 3. SLENDER GRACEFUL STEM & THORNS (750 points)
   // --------------------------------------------------------------------------
-  const thornPoints = 140;
-  const mainStemPoints = STEM_POINTS - thornPoints; // 1060
+  const thornPoints = 100;
+  const mainStemPoints = STEM_POINTS - thornPoints; // 650
 
   for (let i = 0; i < mainStemPoints; i++) {
     const t = i / (mainStemPoints - 1);
-    const y = -0.54 - t * 5.05;
+    const y = -0.44 - t * 4.75; // -0.44 down to -5.19
     const c = stemCenter(y);
     const theta = rng() * Math.PI * 2;
-    const radius = (0.102 - t * 0.022) * (0.72 + 0.28 * rng());
+    const radius = (0.056 - t * 0.014) * (0.7 + 0.3 * rng());
     const x = c.x + Math.cos(theta) * radius;
     const z = c.z + Math.sin(theta) * radius;
 
     const shade = 0.5 + 0.5 * Math.cos(theta - 0.6);
-    const col = mixRgb(stemDarkGreen, stemMint, shade * 0.92);
+    const col = mixRgb(stemDarkGreen, stemMint, shade * 0.9);
 
     pushPoint({
       sx: (rng() - 0.5) * 10,
-      sy: -7.5 + rng() * 5.5,
+      sy: -7.2 + rng() * 5.2,
       sz: (rng() - 0.5) * 8,
       bx: x, by: y, bz: z,
       fx: x, fy: y, fz: z,
       r: col[0], g: col[1], b: col[2],
-      scale: 0.78 + rng() * 0.34,
+      scale: 0.70 + rng() * 0.28,
       order: 0.05,
       part: 1,
       langIdx: idx % languageCount,
     });
   }
 
-  const thornHeights = [-1.3, -2.1, -2.9, -3.7, -4.5, -5.15];
+  const thornHeights = [-1.15, -1.95, -2.75, -3.55, -4.35];
   for (let i = 0; i < thornPoints; i++) {
     const ti = i % thornHeights.length;
     const yBase = thornHeights[ti];
     const angle = ti * 2.2 + 0.5;
     const c = stemCenter(yBase);
     const v = rng();
-    const rSpread = (1 - v) * 0.045;
-    const dist = 0.09 + v * 0.24;
-    const droop = -v * v * 0.12;
+    const rSpread = (1 - v) * 0.03;
+    const dist = 0.055 + v * 0.18;
+    const droop = -v * v * 0.09;
 
     const x = c.x + Math.cos(angle) * dist + (rng() - 0.5) * rSpread;
     const z = c.z + Math.sin(angle) * dist + (rng() - 0.5) * rSpread;
     const y = yBase + droop + (rng() - 0.5) * rSpread;
 
-    const col = mixRgb(stemEmerald, leafVeinGlow, v * 0.88);
+    const col = mixRgb(stemEmerald, leafVeinGlow, v * 0.85);
     pushPoint({
       sx: (rng() - 0.5) * 10,
-      sy: -7.2 + rng() * 4.8,
+      sy: -7.0 + rng() * 4.5,
       sz: (rng() - 0.5) * 8,
       bx: x, by: y, bz: z,
       fx: x, fy: y, fz: z,
       r: col[0], g: col[1], b: col[2],
-      scale: 0.70 + rng() * 0.28,
+      scale: 0.65 + rng() * 0.24,
       order: 0.08,
       part: 1,
       langIdx: idx % languageCount,
@@ -478,44 +445,41 @@ export function generateRoseCoordinates(languageCount = 117) {
   }
 
   // --------------------------------------------------------------------------
-  // 4. BOTANICAL COMPOUND ROSE LEAVES WITH HERRINGBONE VEINS & SERRATED EDGES
-  //    (1,886 points across 2 rich compound leaf branches + 1 lower leaf)
+  // 4. GRACEFUL BOTANICAL COMPOUND ROSE LEAVES (1,850 points)
   // --------------------------------------------------------------------------
-  // Each branch starts at stemCenter(y), extends a rachis stalk, and sprouts
-  // 1 large terminal leaflet + 2 connected paired side leaflets!
   const branches = [
     {
-      y: -1.95,
-      yaw: 0.26, // right-front
-      pitch: -0.26,
-      rachisLen: 0.85,
-      weight: 0.42,
+      y: -1.75,
+      yaw: 0.24,
+      pitch: -0.18,
+      rachisLen: 0.78,
+      weight: 0.43,
       leaflets: [
-        { attachT: 1.0, angle: 0.0, len: 1.48, width: 0.58, roll: 0.18 },
-        { attachT: 0.55, angle: 0.88, len: 0.96, width: 0.40, roll: 0.24 },
-        { attachT: 0.55, angle: -0.88, len: 0.96, width: 0.40, roll: -0.10 },
+        { attachT: 1.0, angle: 0.0, len: 1.42, width: 0.52, roll: 0.18 },
+        { attachT: 0.55, angle: 0.85, len: 0.90, width: 0.36, roll: 0.22 },
+        { attachT: 0.55, angle: -0.85, len: 0.90, width: 0.36, roll: -0.10 },
       ],
     },
     {
-      y: -3.15,
-      yaw: Math.PI - 0.24, // left-front
-      pitch: -0.30,
-      rachisLen: 0.90,
-      weight: 0.42,
+      y: -2.95,
+      yaw: Math.PI - 0.22,
+      pitch: -0.22,
+      rachisLen: 0.82,
+      weight: 0.43,
       leaflets: [
-        { attachT: 1.0, angle: 0.0, len: 1.56, width: 0.62, roll: -0.18 },
-        { attachT: 0.55, angle: 0.88, len: 1.02, width: 0.42, roll: -0.24 },
-        { attachT: 0.55, angle: -0.88, len: 1.02, width: 0.42, roll: 0.10 },
+        { attachT: 1.0, angle: 0.0, len: 1.48, width: 0.55, roll: -0.18 },
+        { attachT: 0.55, angle: 0.85, len: 0.94, width: 0.38, roll: -0.22 },
+        { attachT: 0.55, angle: -0.85, len: 0.94, width: 0.38, roll: 0.10 },
       ],
     },
     {
-      y: -4.25,
-      yaw: -0.52, // lower back-right accent
-      pitch: -0.36,
-      rachisLen: 0.55,
-      weight: 0.16,
+      y: -4.05,
+      yaw: -0.45,
+      pitch: -0.28,
+      rachisLen: 0.50,
+      weight: 0.14,
       leaflets: [
-        { attachT: 1.0, angle: 0.0, len: 1.28, width: 0.50, roll: 0.16 },
+        { attachT: 1.0, angle: 0.0, len: 1.18, width: 0.46, roll: 0.16 },
       ],
     },
   ];
@@ -548,32 +512,29 @@ export function generateRoseCoordinates(languageCount = 117) {
     const stalkPts = Math.round(branchPts * 0.12);
     const bladePts = branchPts - stalkPts;
 
-    // 4a. Connected Rachis / Petiole Stalk
     for (let i = 0; i < stalkPts; i++) {
       const t = rng();
       const sx0 = t * br.rachisLen;
-      const sy0 = Math.sin(t * 1.3) * 0.05 + (rng() - 0.5) * 0.02;
-      const sz0 = (rng() - 0.5) * 0.02;
+      const sy0 = Math.sin(t * 1.3) * 0.04 + (rng() - 0.5) * 0.015;
+      const sz0 = (rng() - 0.5) * 0.015;
       const [wx, wy, wz] = toWorld(sx0, sy0, sz0);
       const col = mixRgb(stemDarkGreen, stemMint, 0.4 + 0.5 * t);
 
       pushPoint({
-        sx: (rng() - 0.5) * 12,
-        sy: -7.5 + rng() * 4.8,
+        sx: (rng() - 0.5) * 11,
+        sy: -7.2 + rng() * 4.5,
         sz: (rng() - 0.5) * 8,
         bx: wx, by: wy, bz: wz,
         fx: wx, fy: wy, fz: wz,
         r: col[0], g: col[1], b: col[2],
-        scale: 0.72 + rng() * 0.30,
+        scale: 0.66 + rng() * 0.24,
         order: 0.10,
         part: 1,
         langIdx: idx % languageCount,
       });
     }
 
-    // 4b. Connected Leaflets with Serrated Margin & Herringbone Venation
     for (let i = 0; i < bladePts; i++) {
-      // Terminal leaflet gets 52%, two side leaflets get 24% each
       let lf;
       if (br.leaflets.length === 1) {
         lf = br.leaflets[0];
@@ -583,38 +544,33 @@ export function generateRoseCoordinates(languageCount = 117) {
       }
 
       const attachX = lf.attachT * br.rachisLen;
-      const attachY = Math.sin(lf.attachT * 1.3) * 0.05;
+      const attachY = Math.sin(lf.attachT * 1.3) * 0.04;
 
       const sampleMode = rng();
       let u, v, veinStrength = 0, edgeStrength = 0;
 
       if (sampleMode < 0.14) {
-        // Central midrib vein
         v = rng();
-        u = (rng() - 0.5) * 0.05;
+        u = (rng() - 0.5) * 0.04;
         veinStrength = 1.0;
-      } else if (sampleMode < 0.32) {
-        // 6 pairs of angled herringbone lateral veins
+      } else if (sampleMode < 0.34) {
         const veinIdx = Math.floor(rng() * 6);
         const vBase = 0.12 + veinIdx * 0.13;
         const side = rng() < 0.5 ? -1 : 1;
-        const s = rng(); // 0 = midrib -> 1 = leaf margin
+        const s = rng();
         u = side * s * 0.94;
         v = clamp(vBase + s * 0.14 + (rng() - 0.5) * 0.015, 0.02, 0.98);
-        veinStrength = 0.82 * (1 - s * 0.35);
-      } else if (sampleMode < 0.56) {
-        // Crisp serrated outer edge outline
+        veinStrength = 0.85 * (1 - s * 0.35);
+      } else if (sampleMode < 0.58) {
         v = Math.pow(rng(), 0.78);
         const side = rng() < 0.5 ? -1 : 1;
         u = side * (0.86 + 0.14 * rng());
         edgeStrength = 1.0;
       } else {
-        // Leaf blade body
         v = Math.pow(rng(), 0.80);
         u = rng() * 2 - 1;
       }
 
-      // Serrated oval pointed rose leaflet profile
       const teeth = 1.0 + 0.075 * Math.pow(Math.abs(Math.sin(v * Math.PI * 11)), 0.7);
       const bladeW =
         Math.sin(v * Math.PI) *
@@ -624,13 +580,11 @@ export function generateRoseCoordinates(languageCount = 117) {
 
       const lx0 = v * lf.len;
       const lz0 = u * bladeW;
-      // Natural botanical arch + V-fold trough along midrib
       const ly0 =
-        Math.sin(v * Math.PI * 0.82) * 0.14 -
-        v * v * 0.25 +
-        Math.abs(u) * 0.13;
+        Math.sin(v * Math.PI * 0.82) * 0.12 -
+        v * v * 0.22 +
+        Math.abs(u) * 0.11;
 
-      // Apply leaflet roll and yaw around attachment point on rachis
       const cr = Math.cos(lf.roll);
       const sr = Math.sin(lf.roll);
       const rx = lx0;
@@ -645,24 +599,23 @@ export function generateRoseCoordinates(languageCount = 117) {
 
       const [wx, wy, wz] = toWorld(bxLocal, byLocal, bzLocal);
 
-      // Two-tone green leaf shading: darker underside/inner trough, luminous veins & serrated margin
       let col = mixRgb(stemDarkGreen, stemEmerald, 0.35 + 0.55 * v);
-      if (u > 0) col = mixRgb(col, stemMint, 0.25); // subtle sunlit half
+      if (u > 0) col = mixRgb(col, stemMint, 0.25);
       col = mixRgb(col, stemMint, edgeStrength * 0.75);
       col = mixRgb(col, leafVeinGlow, veinStrength * 0.85);
 
       const jitter = 0.88 + rng() * 0.22;
 
       pushPoint({
-        sx: (rng() - 0.5) * 12,
-        sy: -7.5 + rng() * 4.8,
+        sx: (rng() - 0.5) * 11,
+        sy: -7.2 + rng() * 4.5,
         sz: (rng() - 0.5) * 8,
         bx: wx, by: wy, bz: wz,
         fx: wx, fy: wy, fz: wz,
         r: clamp(col[0] * jitter, 0, 1),
         g: clamp(col[1] * jitter, 0, 1),
         b: clamp(col[2] * jitter, 0, 1),
-        scale: 0.72 + rng() * 0.34 + veinStrength * 0.08,
+        scale: 0.68 + rng() * 0.28 + veinStrength * 0.06,
         order: 0.12,
         part: 1,
         langIdx: idx % languageCount,

@@ -5,11 +5,11 @@ import languageData from '../data/languageData.json';
 import { generateRoseCoordinates, TOTAL_SENTENCES } from '../utils/petalCoordinates';
 import {
   createWordAtlases,
+  createParticleDataTextures,
   wordVertexShader,
   wordFragmentShader,
 } from '../utils/wordShaders';
 
-// Timeline timestamps (seconds) matching the 24s cinematic sequence
 export const PHASE_TIMES = {
   bud: 0.0,
   stem: 2.8,
@@ -26,6 +26,15 @@ function smoothstep(edge0, edge1, x) {
   return t * t * (3 - 2 * t);
 }
 
+function easeOutCubic(t) {
+  const inv = 1.0 - t;
+  return 1.0 - inv * inv * inv;
+}
+
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4.0 * t * t * t : 1.0 - Math.pow(-2.0 * t + 2.0, 3.0) * 0.5;
+}
+
 function lerpVec3(out, a, b, t) {
   out.set(
     a[0] + (b[0] - a[0]) * t,
@@ -33,6 +42,8 @@ function lerpVec3(out, a, b, t) {
     a[2] + (b[2] - a[2]) * t
   );
 }
+
+const SORT_BINS = 1024;
 
 export default function RoseCanvas({
   seekRequest,
@@ -56,7 +67,6 @@ export default function RoseCanvas({
     lastQuoteVisible: false,
   });
 
-  // Sync autoOrbit prop
   useEffect(() => {
     stateRef.current.autoOrbit = autoOrbit;
     if (autoOrbit) {
@@ -64,7 +74,6 @@ export default function RoseCanvas({
     }
   }, [autoOrbit]);
 
-  // Handle phase jump or replay requests
   useEffect(() => {
     if (!seekRequest) return;
     stateRef.current.timelineTime = seekRequest.time;
@@ -81,7 +90,7 @@ export default function RoseCanvas({
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
     const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 120);
-    camera.position.set(0, -0.3, 13.8);
+    camera.position.set(0, -0.35, 10.6);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -98,7 +107,7 @@ export default function RoseCanvas({
     controls.enablePan = true;
     controls.minDistance = 1.2;
     controls.maxDistance = 26;
-    controls.target.set(0, -1.2, 0);
+    controls.target.set(0, -1.45, 0);
 
     const handleControlStart = () => {
       stateRef.current.userControlled = true;
@@ -106,11 +115,11 @@ export default function RoseCanvas({
     };
     controls.addEventListener('start', handleControlStart);
 
-    // Generate 117 multilingual atlases & 22,186 3D rose coordinates
+    // Build atlases, 22,186 coordinates, and static RGBA32F GPU DataTextures
     const { textures, uvMeta } = createWordAtlases(languageData);
     const data = generateRoseCoordinates(languageData.length);
+    const dataTextures = createParticleDataTextures(data, uvMeta);
 
-    // Build InstancedBufferGeometry with 1 unit quad + 22,186 instances
     const baseQuad = new THREE.PlaneGeometry(1, 1);
     const geometry = new THREE.InstancedBufferGeometry();
     geometry.index = baseQuad.index;
@@ -118,51 +127,19 @@ export default function RoseCanvas({
     geometry.attributes.uv = baseQuad.attributes.uv;
     geometry.instanceCount = data.count;
 
-    const uvRects = new Float32Array(data.count * 4);
-    const metaArr = new Float32Array(data.count * 2);
-    for (let i = 0; i < data.count; i++) {
-      const m = uvMeta[data.langIndices[i]];
-      const i4 = i * 4;
-      uvRects[i4] = m.u0;
-      uvRects[i4 + 1] = m.v0;
-      uvRects[i4 + 2] = m.uWidth;
-      uvRects[i4 + 3] = m.vHeight;
-
-      const i2 = i * 2;
-      metaArr[i2] = m.atlasIndex;
-      metaArr[i2 + 1] = m.aspect;
-    }
-
-    geometry.setAttribute(
-      'aScatterPos',
-      new THREE.InstancedBufferAttribute(data.scatterPos, 3)
-    );
-    geometry.setAttribute(
-      'aBudPos',
-      new THREE.InstancedBufferAttribute(data.budPos, 3)
-    );
-    geometry.setAttribute(
-      'aBloomPos',
-      new THREE.InstancedBufferAttribute(data.bloomPos, 3)
-    );
-    geometry.setAttribute(
-      'aColor',
-      new THREE.InstancedBufferAttribute(data.colors, 3)
-    );
-    geometry.setAttribute(
-      'aProps',
-      new THREE.InstancedBufferAttribute(data.props, 4)
-    );
-    geometry.setAttribute(
-      'aUvRect',
-      new THREE.InstancedBufferAttribute(uvRects, 4)
-    );
-    geometry.setAttribute(
-      'aMeta',
-      new THREE.InstancedBufferAttribute(metaArr, 2)
-    );
+    const particleIds = new Float32Array(data.count);
+    for (let i = 0; i < data.count; i++) particleIds[i] = i;
+    const particleIdAttr = new THREE.InstancedBufferAttribute(particleIds, 1);
+    particleIdAttr.setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute('aParticleId', particleIdAttr);
 
     const uniforms = {
+      tScatter: { value: dataTextures.tScatter },
+      tBud: { value: dataTextures.tBud },
+      tBloom: { value: dataTextures.tBloom },
+      tColorScale: { value: dataTextures.tColorScale },
+      tUvRect: { value: dataTextures.tUvRect },
+      tMeta: { value: dataTextures.tMeta },
       uTime: { value: 0 },
       uAssemble: { value: 0 },
       uStemFocus: { value: 0 },
@@ -186,7 +163,89 @@ export default function RoseCanvas({
     mesh.frustumCulled = false;
     scene.add(mesh);
 
-    // Camera choreography keyframes tuned to Nylander rose + compound stem
+    // Reusable buffers for O(N) back-to-front 1024-bin bucket depth sort
+    const depths = new Float32Array(data.count);
+    const binCounts = new Int32Array(SORT_BINS);
+    const binOffsets = new Int32Array(SORT_BINS);
+
+    function sortParticlesBackToFront(assembleP, bloomP) {
+      camera.updateMatrixWorld();
+      const m = camera.matrixWorldInverse.elements;
+      // View-space Z components: viewZ = m[2]*x + m[6]*y + m[10]*z + m[14]
+      const m2 = m[2];
+      const m6 = m[6];
+      const m10 = m[10];
+
+      const { scatterPos, budPos, bloomPos, props, count } = data;
+      const isAssembled = assembleP > 0.995;
+
+      let minD = 1e9;
+      let maxD = -1e9;
+
+      for (let i = 0; i < count; i++) {
+        const i3 = i * 3;
+        const i4 = i * 4;
+        const order = props[i4 + 1];
+        const part = props[i4 + 2];
+
+        const bloomDelay = order * 0.36;
+        const localB = clamp01(bloomP * 1.36 - bloomDelay);
+        const easeB = easeInOutCubic(localB);
+
+        const fx = budPos[i3] + (bloomPos[i3] - budPos[i3]) * easeB;
+        const fy = budPos[i3 + 1] + (bloomPos[i3 + 1] - budPos[i3 + 1]) * easeB;
+        const fz = budPos[i3 + 2] + (bloomPos[i3 + 2] - budPos[i3 + 2]) * easeB;
+
+        let px, py, pz;
+        if (isAssembled) {
+          px = fx;
+          py = fy;
+          pz = fz;
+        } else {
+          const stagger = part * 0.05 + order * 0.08;
+          const localA = clamp01(assembleP * 1.15 - stagger);
+          const easeA = easeOutCubic(localA);
+          const swAngle = (1.0 - easeA) * (2.6 + (props[i4 + 3] - 3.14) * 0.35);
+          const c = Math.cos(swAngle);
+          const s = Math.sin(swAngle);
+          const sx = scatterPos[i3] * c - scatterPos[i3 + 2] * s;
+          const sz = scatterPos[i3] * s + scatterPos[i3 + 2] * c;
+          const sy = scatterPos[i3 + 1];
+          px = sx + (fx - sx) * easeA;
+          py = sy + (fy - sy) * easeA;
+          pz = sz + (fz - sz) * easeA;
+        }
+
+        const d = m2 * px + m6 * py + m10 * pz;
+        depths[i] = d;
+        if (d < minD) minD = d;
+        if (d > maxD) maxD = d;
+      }
+
+      const span = Math.max(1e-4, maxD - minD);
+      const scale = (SORT_BINS - 1) / span;
+
+      binCounts.fill(0);
+      for (let i = 0; i < count; i++) {
+        const b = Math.min(SORT_BINS - 1, Math.max(0, ((depths[i] - minD) * scale) | 0));
+        binCounts[b]++;
+      }
+
+      let acc = 0;
+      for (let b = 0; b < SORT_BINS; b++) {
+        binOffsets[b] = acc;
+        acc += binCounts[b];
+      }
+
+      // Write farthest (most negative viewZ -> bin 0) first, closest last!
+      for (let i = 0; i < count; i++) {
+        const b = Math.min(SORT_BINS - 1, Math.max(0, ((depths[i] - minD) * scale) | 0));
+        particleIds[binOffsets[b]++] = i;
+      }
+
+      particleIdAttr.needsUpdate = true;
+    }
+
     const camPosTmp = new THREE.Vector3();
     const camTargetTmp = new THREE.Vector3();
 
@@ -194,12 +253,12 @@ export default function RoseCanvas({
       // [time, camPos, targetPos]
       [0.0, [0.0, -0.35, 10.6], [0.0, -1.45, 0.0]],
       [2.6, [0.4, -0.5, 9.0], [0.0, -1.45, 0.0]],
-      [5.0, [2.8, 2.4, 7.2], [0.0, -0.55, 0.0]],
-      [9.4, [-0.85, 5.1, 4.3], [0.0, 0.55, 0.0]],
+      [5.0, [2.7, 2.3, 7.2], [0.0, -0.45, 0.0]],
+      [9.4, [-0.85, 4.9, 4.1], [0.0, 0.65, 0.0]],
       [12.2, [-0.45, 2.0, 1.85], [0.0, 0.9, 0.0]],
       [14.8, [0.75, 1.65, 1.55], [0.0, 0.85, 0.0]],
-      [19.2, [0.35, 0.85, 11.2], [0.0, -2.05, 0.0]],
-      [24.0, [-1.7, 1.05, 11.0], [0.0, -2.05, 0.0]],
+      [19.2, [0.35, 0.85, 10.6], [0.0, -1.85, 0.0]],
+      [24.0, [-1.6, 1.05, 10.4], [0.0, -1.85, 0.0]],
     ];
 
     const clock = new THREE.Clock();
@@ -214,7 +273,6 @@ export default function RoseCanvas({
       const t = st.timelineTime;
       uniforms.uTime.value = t;
 
-      // 1. Animation uniforms driven by timeline
       const assembleProgress = smoothstep(0.0, 2.5, t);
       const stemFocus =
         smoothstep(2.4, 3.4, t) * (1.0 - smoothstep(4.8, 6.0, t));
@@ -225,11 +283,9 @@ export default function RoseCanvas({
       uniforms.uStemFocus.value = stemFocus;
       uniforms.uBloom.value = bloomProgress;
 
-      // Enable soft background-word dimming whenever camera is zoomed inside the flower
       const camTargetDist = camera.position.distanceTo(controls.target);
-      uniforms.uCloseupMode.value = smoothstep(5.0, 2.4, camTargetDist);
+      uniforms.uCloseupMode.value = smoothstep(4.6, 2.2, camTargetDist);
 
-      // 2. HUD counters & phase updates
       let currentPhase = 'bud';
       if (t >= PHASE_TIMES.quote) currentPhase = 'quote';
       else if (t >= PHASE_TIMES.bloom) currentPhase = 'bloom';
@@ -248,9 +304,7 @@ export default function RoseCanvas({
 
       const sentences = Math.min(
         TOTAL_SENTENCES,
-        Math.round(
-          smoothstep(0.0, 4.9, t) * TOTAL_SENTENCES
-        )
+        Math.round(smoothstep(0.0, 4.9, t) * TOTAL_SENTENCES)
       );
       const langs = Math.min(
         languageData.length,
@@ -258,7 +312,6 @@ export default function RoseCanvas({
       );
       onStatsUpdate?.(sentences, langs);
 
-      // 3. Camera choreography (until user drags/zooms)
       if (!st.userControlled) {
         const aspect = camera.aspect || 1;
         const portraitBoost =
@@ -279,10 +332,9 @@ export default function RoseCanvas({
           lerpVec3(camPosTmp, k0[1], k1[1], localT);
           lerpVec3(camTargetTmp, k0[2], k1[2], localT);
 
-          // Apply gentle portrait-mode distance margin when zoomed out
-          if (t < 9.6 || t > 15.2) {
+          if (t < 9.4 || t > 14.8) {
             const zoomOutWeight =
-              t < 9.6 ? 1.0 - smoothstep(5.5, 9.6, t) : smoothstep(15.2, 18.5, t);
+              t < 9.4 ? 1.0 - smoothstep(5.5, 9.4, t) : smoothstep(14.8, 18.5, t);
             const scale = 1.0 + (portraitBoost - 1.0) * zoomOutWeight;
             camPosTmp.sub(camTargetTmp).multiplyScalar(scale).add(camTargetTmp);
           }
@@ -291,15 +343,14 @@ export default function RoseCanvas({
           camera.position.lerp(camPosTmp, camSmooth);
           controls.target.lerp(camTargetTmp, camSmooth);
         } else if (st.autoOrbit) {
-          // Gentle post-quote orbit around the completed blooming rose
-          const orbitAngle = (t - 24.0) * 0.14 - 0.175;
-          const radius = 11.15 * portraitBoost;
+          const orbitAngle = (t - 24.0) * 0.14 - 0.16;
+          const radius = 10.6 * portraitBoost;
           camPosTmp.set(
             Math.sin(orbitAngle) * radius,
             1.05 + Math.sin((t - 24.0) * 0.25) * 0.3,
             Math.cos(orbitAngle) * radius
           );
-          camTargetTmp.set(0.0, -2.05, 0.0);
+          camTargetTmp.set(0.0, -1.85, 0.0);
           const camSmooth = 1.0 - Math.exp(-3.5 * dt);
           camera.position.lerp(camPosTmp, camSmooth);
           controls.target.lerp(camTargetTmp, camSmooth);
@@ -307,6 +358,7 @@ export default function RoseCanvas({
       }
 
       controls.update();
+      sortParticlesBackToFront(assembleProgress, bloomProgress);
       renderer.render(scene, camera);
     };
 
@@ -332,6 +384,7 @@ export default function RoseCanvas({
       geometry.dispose();
       material.dispose();
       textures.forEach((tex) => tex.dispose());
+      Object.values(dataTextures).forEach((tex) => tex.dispose());
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
