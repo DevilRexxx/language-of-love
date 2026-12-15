@@ -33,7 +33,9 @@ function easeOutCubic(t) {
 }
 
 function easeInOutCubic(t) {
-  return t < 0.5 ? 4.0 * t * t * t : 1.0 - Math.pow(-2.0 * t + 2.0, 3.0) * 0.5;
+  if (t < 0.5) return 4.0 * t * t * t;
+  const f = -2.0 * t + 2.0;
+  return 1.0 - 0.5 * f * f * f;
 }
 
 function lerpVec3(out, a, b, t) {
@@ -94,11 +96,11 @@ export default function RoseCanvas({
     camera.position.set(0, -0.35, 10.6);
 
     const renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: false,
       powerPreference: 'high-performance',
     });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(renderer.domElement);
 
@@ -116,7 +118,7 @@ export default function RoseCanvas({
     };
     controls.addEventListener('start', handleControlStart);
 
-    // Build 4x ultra-HD atlases, 22,186 coordinates, and static RGBA32F GPU DataTextures
+    // Build 2x crisp atlases, 22,186 coordinates, and static RGBA32F GPU DataTextures
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
     const { textures, uvMeta } = createWordAtlases(languageData, maxAniso);
     const data = generateRoseCoordinates(languageData.length);
@@ -141,7 +143,6 @@ export default function RoseCanvas({
       tBloom: { value: dataTextures.tBloom },
       tColorScale: { value: dataTextures.tColorScale },
       tUvRect: { value: dataTextures.tUvRect },
-      tMeta: { value: dataTextures.tMeta },
       uTime: { value: 0 },
       uAssemble: { value: 0 },
       uStemFocus: { value: 0 },
@@ -149,8 +150,6 @@ export default function RoseCanvas({
       uCloseupMode: { value: 0 },
       uAtlas0: { value: textures[0] },
       uAtlas1: { value: textures[1] || textures[0] },
-      uAtlas2: { value: textures[2] || textures[0] },
-      uAtlas3: { value: textures[3] || textures[0] },
     };
 
     const material = new THREE.ShaderMaterial({
@@ -171,59 +170,101 @@ export default function RoseCanvas({
     const depths = new Float32Array(data.count);
     const binCounts = new Int32Array(SORT_BINS);
     const binOffsets = new Int32Array(SORT_BINS);
+    const lastSortDir = new THREE.Vector3(0, 0, -1);
+    let lastSortAssemble = -1;
+    let lastSortBloom = -1;
+    let frameCounter = 0;
 
-    function sortParticlesBackToFront(assembleP, bloomP) {
+    function sortParticlesBackToFront(assembleP, bloomP, force = false) {
       camera.updateMatrixWorld();
       const m = camera.matrixWorldInverse.elements;
-      // View-space Z components: viewZ = m[2]*x + m[6]*y + m[10]*z + m[14]
       const m2 = m[2];
       const m6 = m[6];
       const m10 = m[10];
 
+      const isAnimatingMorph = assembleP < 0.999 || bloomP < 0.999;
+      const dirDot = lastSortDir.x * m2 + lastSortDir.y * m6 + lastSortDir.z * m10;
+
+      // Skip redundant sorts when camera barely rotated and morph isn't running
+      if (
+        !force &&
+        !isAnimatingMorph &&
+        lastSortAssemble >= 0.999 &&
+        lastSortBloom >= 0.999 &&
+        dirDot > 0.9985
+      ) {
+        return;
+      }
+
+      // During rapid morphing, sort every 2nd frame for smooth 60fps mobile perf
+      if (!force && isAnimatingMorph && (frameCounter & 1) === 1 && lastSortAssemble >= 0) {
+        return;
+      }
+
+      lastSortDir.set(m2, m6, m10);
+      lastSortAssemble = assembleP;
+      lastSortBloom = bloomP;
+
       const { scatterPos, budPos, bloomPos, props, count } = data;
-      const isAssembled = assembleP > 0.995;
+      const isAssembled = assembleP >= 0.999;
+      const isBloomed = bloomP >= 0.999;
 
       let minD = 1e9;
       let maxD = -1e9;
 
-      for (let i = 0; i < count; i++) {
-        const i3 = i * 3;
-        const i4 = i * 4;
-        const order = props[i4 + 1];
-        const part = props[i4 + 2];
-
-        const bloomDelay = order * 0.36;
-        const localB = clamp01(bloomP * 1.36 - bloomDelay);
-        const easeB = easeInOutCubic(localB);
-
-        const fx = budPos[i3] + (bloomPos[i3] - budPos[i3]) * easeB;
-        const fy = budPos[i3 + 1] + (bloomPos[i3 + 1] - budPos[i3 + 1]) * easeB;
-        const fz = budPos[i3 + 2] + (bloomPos[i3 + 2] - budPos[i3 + 2]) * easeB;
-
-        let px, py, pz;
-        if (isAssembled) {
-          px = fx;
-          py = fy;
-          pz = fz;
-        } else {
-          const stagger = part * 0.05 + order * 0.08;
-          const localA = clamp01(assembleP * 1.15 - stagger);
-          const easeA = easeOutCubic(localA);
-          const swAngle = (1.0 - easeA) * (2.6 + (props[i4 + 3] - 3.14) * 0.35);
-          const c = Math.cos(swAngle);
-          const s = Math.sin(swAngle);
-          const sx = scatterPos[i3] * c - scatterPos[i3 + 2] * s;
-          const sz = scatterPos[i3] * s + scatterPos[i3 + 2] * c;
-          const sy = scatterPos[i3 + 1];
-          px = sx + (fx - sx) * easeA;
-          py = sy + (fy - sy) * easeA;
-          pz = sz + (fz - sz) * easeA;
+      if (isAssembled && isBloomed) {
+        // Ultra-fast static bloom path (3 multiplies per particle)
+        for (let i = 0; i < count; i++) {
+          const i3 = i * 3;
+          const d = m2 * bloomPos[i3] + m6 * bloomPos[i3 + 1] + m10 * bloomPos[i3 + 2];
+          depths[i] = d;
+          if (d < minD) minD = d;
+          if (d > maxD) maxD = d;
         }
+      } else {
+        for (let i = 0; i < count; i++) {
+          const i3 = i * 3;
+          const i4 = i * 4;
+          const order = props[i4 + 1];
+          const part = props[i4 + 2];
 
-        const d = m2 * px + m6 * py + m10 * pz;
-        depths[i] = d;
-        if (d < minD) minD = d;
-        if (d > maxD) maxD = d;
+          let fx, fy, fz;
+          if (isBloomed) {
+            fx = bloomPos[i3];
+            fy = bloomPos[i3 + 1];
+            fz = bloomPos[i3 + 2];
+          } else {
+            const localB = clamp01(bloomP * 1.36 - order * 0.36);
+            const easeB = easeInOutCubic(localB);
+            fx = budPos[i3] + (bloomPos[i3] - budPos[i3]) * easeB;
+            fy = budPos[i3 + 1] + (bloomPos[i3 + 1] - budPos[i3 + 1]) * easeB;
+            fz = budPos[i3 + 2] + (bloomPos[i3 + 2] - budPos[i3 + 2]) * easeB;
+          }
+
+          let px, py, pz;
+          if (isAssembled) {
+            px = fx;
+            py = fy;
+            pz = fz;
+          } else {
+            const localA = clamp01(assembleP * 1.15 - (part * 0.05 + order * 0.08));
+            const easeA = easeOutCubic(localA);
+            const swAngle = (1.0 - easeA) * 2.6;
+            const c = Math.cos(swAngle);
+            const s = Math.sin(swAngle);
+            const sx = scatterPos[i3] * c - scatterPos[i3 + 2] * s;
+            const sz = scatterPos[i3] * s + scatterPos[i3 + 2] * c;
+            const sy = scatterPos[i3 + 1];
+            px = sx + (fx - sx) * easeA;
+            py = sy + (fy - sy) * easeA;
+            pz = sz + (fz - sz) * easeA;
+          }
+
+          const d = m2 * px + m6 * py + m10 * pz;
+          depths[i] = d;
+          if (d < minD) minD = d;
+          if (d > maxD) maxD = d;
+        }
       }
 
       const span = Math.max(1e-4, maxD - minD);
@@ -241,7 +282,6 @@ export default function RoseCanvas({
         acc += binCounts[b];
       }
 
-      // Write farthest (most negative viewZ -> bin 0) first, closest last!
       for (let i = 0; i < count; i++) {
         const b = Math.min(SORT_BINS - 1, Math.max(0, ((depths[i] - minD) * scale) | 0));
         particleIds[binOffsets[b]++] = i;
@@ -362,7 +402,8 @@ export default function RoseCanvas({
       }
 
       controls.update();
-      sortParticlesBackToFront(assembleProgress, bloomProgress);
+      frameCounter++;
+      sortParticlesBackToFront(assembleProgress, bloomProgress, frameCounter === 1);
       renderer.render(scene, camera);
     };
 
@@ -374,7 +415,7 @@ export default function RoseCanvas({
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     };
 
     window.addEventListener('resize', handleResize);

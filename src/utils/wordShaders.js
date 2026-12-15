@@ -2,17 +2,17 @@ import * as THREE from 'three';
 
 const ATLAS_SIZE = 2048;
 const COLS = 4;
-const ROWS = 8;
+const ROWS = 16;
 const CELL_W = ATLAS_SIZE / COLS; // 512
-const CELL_H = ATLAS_SIZE / ROWS; // 256 (double vertical resolution!)
-const CELLS_PER_ATLAS = COLS * ROWS; // 32 per atlas -> 4 atlases = 128 slots
+const CELL_H = ATLAS_SIZE / ROWS; // 128
+const CELLS_PER_ATLAS = COLS * ROWS; // 64 per atlas -> 2 atlases = 128 slots
 
 export const DATA_TEX_W = 256;
 export const DATA_TEX_H = 96; // 256 * 96 = 24,576 >= 22,186
 
 /**
- * Draws all 117 multilingual phrases into four ultra-HD 2048x2048 CanvasTextures
- * (512x256 per cell, up to 144px bold glyphs) so texts stay razor-sharp even on deep zoom.
+ * Draws all 117 multilingual phrases into two crisp 2048x2048 CanvasTextures
+ * (512x128 per cell, up to 90px bold glyphs) for fast mobile GPU rendering.
  */
 export function createWordAtlases(languages, maxAnisotropy = 4) {
   const atlasCount = Math.ceil(languages.length / CELLS_PER_ATLAS);
@@ -42,12 +42,12 @@ export function createWordAtlases(languages, maxAnisotropy = 4) {
     const cellX = col * CELL_W;
     const cellY = row * CELL_H;
 
-    let fontSize = 142;
+    let fontSize = 90;
     ctx.font = `600 ${fontSize}px ${fontStack}`;
     let measured = ctx.measureText(entry.text).width;
     const maxTextWidth = CELL_W - 36;
     if (measured > maxTextWidth) {
-      fontSize = Math.max(40, Math.floor((fontSize * maxTextWidth) / measured));
+      fontSize = Math.max(26, Math.floor((fontSize * maxTextWidth) / measured));
       ctx.font = `600 ${fontSize}px ${fontStack}`;
       measured = ctx.measureText(entry.text).width;
     }
@@ -62,8 +62,8 @@ export function createWordAtlases(languages, maxAnisotropy = 4) {
     ctx.fillText(entry.text, cx, cy);
     ctx.restore();
 
-    const paddedW = Math.min(CELL_W - 6, Math.max(72, measured + 20));
-    const paddedH = Math.min(CELL_H - 6, Math.max(76, fontSize * 1.24));
+    const paddedW = Math.min(CELL_W - 6, Math.max(56, measured + 18));
+    const paddedH = Math.min(CELL_H - 4, Math.max(52, fontSize * 1.24));
     const u0 = (cx - paddedW * 0.5) / ATLAS_SIZE;
     const uWidth = paddedW / ATLAS_SIZE;
 
@@ -81,7 +81,7 @@ export function createWordAtlases(languages, maxAnisotropy = 4) {
     });
   });
 
-  const aniso = Math.min(8, Math.max(1, maxAnisotropy));
+  const aniso = Math.min(4, Math.max(1, maxAnisotropy));
   for (let a = 0; a < atlasCount; a++) {
     const tex = new THREE.CanvasTexture(canvases[a]);
     tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -110,6 +110,10 @@ function makeFloatDataTexture(data) {
   return tex;
 }
 
+/**
+ * Packs all 22,186 particle attributes into 5 static RGBA32F DataTextures
+ * (atlasIndex encoded in sign of uWidth, aspect in tScatter.w).
+ */
 export function createParticleDataTextures(coords, uvMeta) {
   const texLen = DATA_TEX_W * DATA_TEX_H * 4;
   const scatterArr = new Float32Array(texLen);
@@ -117,7 +121,6 @@ export function createParticleDataTextures(coords, uvMeta) {
   const bloomArr = new Float32Array(texLen);
   const colorArr = new Float32Array(texLen);
   const uvArr = new Float32Array(texLen);
-  const metaArr = new Float32Array(texLen);
 
   for (let i = 0; i < coords.count; i++) {
     const i3 = i * 3;
@@ -127,32 +130,27 @@ export function createParticleDataTextures(coords, uvMeta) {
     scatterArr[i4] = coords.scatterPos[i3];
     scatterArr[i4 + 1] = coords.scatterPos[i3 + 1];
     scatterArr[i4 + 2] = coords.scatterPos[i3 + 2];
-    scatterArr[i4 + 3] = coords.props[i4 + 3];
+    scatterArr[i4 + 3] = m.aspect;
 
     budArr[i4] = coords.budPos[i3];
     budArr[i4 + 1] = coords.budPos[i3 + 1];
     budArr[i4 + 2] = coords.budPos[i3 + 2];
-    budArr[i4 + 3] = coords.props[i4 + 1];
+    budArr[i4 + 3] = coords.props[i4 + 1]; // petalOrder
 
     bloomArr[i4] = coords.bloomPos[i3];
     bloomArr[i4 + 1] = coords.bloomPos[i3 + 1];
     bloomArr[i4 + 2] = coords.bloomPos[i3 + 2];
-    bloomArr[i4 + 3] = coords.props[i4 + 2];
+    bloomArr[i4 + 3] = coords.props[i4 + 2]; // partType
 
     colorArr[i4] = coords.colors[i3];
     colorArr[i4 + 1] = coords.colors[i3 + 1];
     colorArr[i4 + 2] = coords.colors[i3 + 2];
-    colorArr[i4 + 3] = coords.props[i4];
+    colorArr[i4 + 3] = coords.props[i4]; // scale
 
     uvArr[i4] = m.u0;
     uvArr[i4 + 1] = m.v0;
-    uvArr[i4 + 2] = m.uWidth;
+    uvArr[i4 + 2] = m.atlasIndex > 0.5 ? -m.uWidth : m.uWidth;
     uvArr[i4 + 3] = m.vHeight;
-
-    metaArr[i4] = m.atlasIndex;
-    metaArr[i4 + 1] = m.aspect;
-    metaArr[i4 + 2] = 0;
-    metaArr[i4 + 3] = 0;
   }
 
   return {
@@ -161,7 +159,6 @@ export function createParticleDataTextures(coords, uvMeta) {
     tBloom: makeFloatDataTexture(bloomArr),
     tColorScale: makeFloatDataTexture(colorArr),
     tUvRect: makeFloatDataTexture(uvArr),
-    tMeta: makeFloatDataTexture(metaArr),
   };
 }
 
@@ -173,7 +170,6 @@ export const wordVertexShader = /* glsl */ `
   uniform sampler2D tBloom;
   uniform sampler2D tColorScale;
   uniform sampler2D tUvRect;
-  uniform sampler2D tMeta;
 
   uniform float uTime;
   uniform float uAssemble;
@@ -192,9 +188,9 @@ export const wordVertexShader = /* glsl */ `
   }
 
   float easeInOutCubic(float t) {
-    return t < 0.5
-      ? 4.0 * t * t * t
-      : 1.0 - pow(-2.0 * t + 2.0, 3.0) * 0.5;
+    if (t < 0.5) return 4.0 * t * t * t;
+    float f = -2.0 * t + 2.0;
+    return 1.0 - 0.5 * f * f * f;
   }
 
   vec3 rotateY(vec3 p, float angle) {
@@ -210,51 +206,61 @@ export const wordVertexShader = /* glsl */ `
     vec2 dataUv = vec2((col + 0.5) / 256.0, (row + 0.5) / 96.0);
 
     vec4 dScatter = texture2D(tScatter, dataUv);
-    vec4 dBud = texture2D(tBud, dataUv);
     vec4 dBloom = texture2D(tBloom, dataUv);
     vec4 dColor = texture2D(tColorScale, dataUv);
     vec4 aUvRect = texture2D(tUvRect, dataUv);
-    vec4 aMeta = texture2D(tMeta, dataUv);
 
-    vec3 aScatterPos = dScatter.xyz;
-    float aRandomPhase = dScatter.w;
-    vec3 aBudPos = dBud.xyz;
-    float aPetalOrder = dBud.w;
+    float aspect = dScatter.w;
     vec3 aBloomPos = dBloom.xyz;
     float aPartType = dBloom.w;
     vec3 aColor = dColor.rgb;
     float aScale = dColor.w;
+    float aRandomPhase = fract(id * 0.6180339887) * 6.2831853;
 
-    float stagger = aPartType * 0.05 + aPetalOrder * 0.08;
-    float localAssemble = clamp((uAssemble * 1.15 - stagger), 0.0, 1.0);
-    float easeA = easeOutCubic(localAssemble);
+    vec3 flowerPos = aBloomPos;
+    float aPetalOrder = 0.5;
+    float easeA = 1.0;
 
-    float bloomDelay = aPetalOrder * 0.36;
-    float localBloom = clamp((uBloom * 1.36 - bloomDelay), 0.0, 1.0);
-    float easeB = easeInOutCubic(localBloom);
+    // Uniform-coherent branching skips tBud & tScatter math once bloomed/assembled
+    if (uBloom < 0.999 || uAssemble < 0.999) {
+      vec4 dBud = texture2D(tBud, dataUv);
+      vec3 aBudPos = dBud.xyz;
+      aPetalOrder = dBud.w;
 
-    vec3 flowerPos = mix(aBudPos, aBloomPos, easeB);
+      float bloomDelay = aPetalOrder * 0.36;
+      float localBloom = clamp((uBloom * 1.36 - bloomDelay), 0.0, 1.0);
+      float easeB = easeInOutCubic(localBloom);
+      flowerPos = mix(aBudPos, aBloomPos, easeB);
 
-    float breezeAmp = (0.008 + 0.008 * (1.0 - aPetalOrder)) * easeA;
-    flowerPos.x += sin(uTime * 1.1 + aRandomPhase + flowerPos.y * 0.65) * breezeAmp;
-    flowerPos.z += cos(uTime * 0.9 + aRandomPhase * 1.3 + flowerPos.x * 0.55) * breezeAmp;
-    flowerPos.y += sin(uTime * 1.35 + aRandomPhase) * breezeAmp * 0.45;
+      if (uAssemble < 0.999) {
+        float stagger = aPartType * 0.05 + aPetalOrder * 0.08;
+        float localAssemble = clamp((uAssemble * 1.15 - stagger), 0.0, 1.0);
+        easeA = easeOutCubic(localAssemble);
+      }
+    }
 
-    float swirlAngle = (1.0 - easeA) * (2.6 + (aRandomPhase - 3.14) * 0.35);
-    vec3 swirledScatter = rotateY(aScatterPos, swirlAngle);
-    vec3 worldPos = mix(swirledScatter, flowerPos, easeA);
+    float breezeAmp = 0.008 * easeA;
+    flowerPos.x += sin(uTime * 1.05 + aRandomPhase + flowerPos.y * 0.65) * breezeAmp;
+    flowerPos.z += cos(uTime * 0.85 + aRandomPhase * 1.3 + flowerPos.x * 0.55) * breezeAmp;
+
+    vec3 worldPos = flowerPos;
+    if (easeA < 0.999) {
+      float swirlAngle = (1.0 - easeA) * (2.6 + (aRandomPhase - 3.14) * 0.35);
+      vec3 swirledScatter = rotateY(dScatter.xyz, swirlAngle);
+      worldPos = mix(swirledScatter, flowerPos, easeA);
+    }
 
     vec4 mvCenter = modelViewMatrix * vec4(worldPos, 1.0);
     float camDist = max(0.35, -mvCenter.z);
 
-    // Clearer readable word height across both full view & close-up view
-    float petalSize = mix(0.076, 0.058, smoothstep(2.2, 9.5, camDist));
-    float stemSize = mix(0.056, 0.040, smoothstep(2.2, 9.5, camDist));
+    // Balanced readable typography without excessive mobile overdraw
+    float petalSize = mix(0.068, 0.054, smoothstep(2.2, 9.5, camDist));
+    float stemSize = mix(0.048, 0.036, smoothstep(2.2, 9.5, camDist));
     float distScale = mix(petalSize, stemSize, aPartType);
-    float scatterBoost = mix(2.15, 1.0, easeA);
+    float scatterBoost = mix(2.05, 1.0, easeA);
 
     float wordH = distScale * aScale * scatterBoost;
-    float clampedAspect = min(aMeta.y, mix(4.8, 3.0, aPartType * easeA));
+    float clampedAspect = min(aspect, mix(4.6, 3.0, aPartType * easeA));
     float wordW = wordH * clampedAspect;
 
     vec4 mvPos = mvCenter;
@@ -262,8 +268,9 @@ export const wordVertexShader = /* glsl */ `
 
     gl_Position = projectionMatrix * mvPos;
 
-    vUv = aUvRect.xy + uv * aUvRect.zw;
-    vAtlasIndex = aMeta.x;
+    float absUWidth = abs(aUvRect.z);
+    vAtlasIndex = aUvRect.z < 0.0 ? 1.0 : 0.0;
+    vUv = vec2(aUvRect.x + uv.x * absUWidth, aUvRect.y + uv.y * aUvRect.w);
     vCamDist = camDist;
 
     float nearFade = smoothstep(0.20, 0.62, camDist);
@@ -279,8 +286,6 @@ export const wordVertexShader = /* glsl */ `
 export const wordFragmentShader = /* glsl */ `
   uniform sampler2D uAtlas0;
   uniform sampler2D uAtlas1;
-  uniform sampler2D uAtlas2;
-  uniform sampler2D uAtlas3;
   uniform float uCloseupMode;
 
   varying vec2 vUv;
@@ -290,21 +295,13 @@ export const wordFragmentShader = /* glsl */ `
   varying float vCamDist;
 
   void main() {
-    vec4 tex;
-    if (vAtlasIndex < 0.5) {
-      tex = texture2D(uAtlas0, vUv);
-    } else if (vAtlasIndex < 1.5) {
-      tex = texture2D(uAtlas1, vUv);
-    } else if (vAtlasIndex < 2.5) {
-      tex = texture2D(uAtlas2, vUv);
-    } else {
-      tex = texture2D(uAtlas3, vUv);
-    }
+    vec4 tex = vAtlasIndex < 0.5
+      ? texture2D(uAtlas0, vUv)
+      : texture2D(uAtlas1, vUv);
 
-    float mipGain = mix(1.0, 2.40, smoothstep(3.2, 11.5, vCamDist));
+    float mipGain = mix(1.0, 2.35, smoothstep(3.2, 11.5, vCamDist));
     float alpha = clamp(tex.a * mipGain, 0.0, 1.0) * vOpacity;
 
-    // Gentle close-up depth separation when reading words inside the rose heart
     float closeupFade = mix(1.0, smoothstep(3.4, 1.35, vCamDist), uCloseupMode);
     alpha *= mix(1.0, 0.14 + 0.86 * closeupFade, uCloseupMode);
 
