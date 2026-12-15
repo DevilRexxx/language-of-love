@@ -95,18 +95,18 @@ export function generateRoseCoordinates(languageCount = 117) {
     idx++;
   }
 
-  // Velvet botanical rose palette
-  const deepWine = [0.22, 0.02, 0.10];
-  const crimsonRose = [0.64, 0.07, 0.28];
-  const velvetRose = [0.92, 0.22, 0.52];
-  const softPetalPink = [0.99, 0.50, 0.74];
-  const blushHighlight = [1.0, 0.78, 0.89];
-  const silkRim = [1.0, 0.94, 0.98];
+  // Luminous botanical rose palette (vibrant without washing out)
+  const deepWine = [0.38, 0.04, 0.17];
+  const crimsonRose = [0.76, 0.11, 0.36];
+  const velvetRose = [0.96, 0.28, 0.58];
+  const softPetalPink = [1.0, 0.56, 0.78];
+  const blushHighlight = [1.0, 0.82, 0.91];
+  const silkRim = [1.0, 0.96, 0.99];
 
-  const stemDarkGreen = [0.06, 0.42, 0.20];
-  const stemEmerald = [0.16, 0.80, 0.42];
-  const stemMint = [0.44, 0.95, 0.64];
-  const leafVeinGlow = [0.76, 1.0, 0.84];
+  const stemDarkGreen = [0.10, 0.54, 0.26];
+  const stemEmerald = [0.22, 0.88, 0.48];
+  const stemMint = [0.52, 1.0, 0.70];
+  const leafVeinGlow = [0.80, 1.0, 0.88];
 
   const lLen = Math.hypot(0.35, 0.85, 0.40);
   const lx = 0.35 / lLen;
@@ -278,7 +278,7 @@ export function generateRoseCoordinates(languageCount = 117) {
         clamp((v - 0.76) / 0.24, 0, 1),
         clamp((Math.abs(u) - 0.78) / 0.22, 0, 1) * 0.75
       );
-      const pocketShadow = clamp((0.55 - v) / 0.55, 0, 1) * 0.78;
+      const pocketShadow = clamp((0.50 - v) / 0.50, 0, 1) * 0.58;
 
       let baseCol;
       if (t < 0.25) {

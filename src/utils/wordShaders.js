@@ -43,12 +43,12 @@ export function createWordAtlases(languages) {
     const cellY = row * CELL_H;
 
     let fontSize = 80;
-    ctx.font = `500 ${fontSize}px ${fontStack}`;
+    ctx.font = `600 ${fontSize}px ${fontStack}`;
     let measured = ctx.measureText(entry.text).width;
     const maxTextWidth = CELL_W - 40;
     if (measured > maxTextWidth) {
       fontSize = Math.max(24, Math.floor((fontSize * maxTextWidth) / measured));
-      ctx.font = `500 ${fontSize}px ${fontStack}`;
+      ctx.font = `600 ${fontSize}px ${fontStack}`;
       measured = ctx.measureText(entry.text).width;
     }
 
@@ -250,14 +250,14 @@ export const wordVertexShader = /* glsl */ `
     vec4 mvCenter = modelViewMatrix * vec4(worldPos, 1.0);
     float camDist = max(0.35, -mvCenter.z);
 
-    // Slender crisp words on stem/leaves (0.032) & delicate silk calligraphy on petals (0.044)
-    float petalSize = mix(0.064, 0.045, smoothstep(2.4, 9.5, camDist));
-    float stemSize = mix(0.050, 0.031, smoothstep(2.4, 9.5, camDist));
+    // Crisp delicate words on petals (0.052) and slender bright words on stem/leaves (0.036)
+    float petalSize = mix(0.068, 0.052, smoothstep(2.4, 9.5, camDist));
+    float stemSize = mix(0.052, 0.036, smoothstep(2.4, 9.5, camDist));
     float distScale = mix(petalSize, stemSize, aPartType);
     float scatterBoost = mix(2.1, 1.0, easeA);
 
     float wordH = distScale * aScale * scatterBoost;
-    float clampedAspect = min(aMeta.y, mix(6.0, 3.6, aPartType * easeA));
+    float clampedAspect = min(aMeta.y, mix(5.2, 3.2, aPartType * easeA));
     float wordW = wordH * clampedAspect;
 
     vec4 mvPos = mvCenter;
@@ -295,7 +295,10 @@ export const wordFragmentShader = /* glsl */ `
       ? texture2D(uAtlas0, vUv)
       : texture2D(uAtlas1, vUv);
 
-    float alpha = tex.a * vOpacity;
+    // Compensate for mipmap alpha attenuation when zoomed out and use pure
+    // straight white glyph color (vColor) so premultiplied mipmaps never darken!
+    float mipGain = mix(1.0, 2.35, smoothstep(3.2, 11.5, vCamDist));
+    float alpha = clamp(tex.a * mipGain, 0.0, 1.0) * vOpacity;
 
     // Gentle close-up depth separation when inside the rose heart
     float closeupFade = mix(1.0, smoothstep(3.6, 1.4, vCamDist), uCloseupMode);
@@ -303,6 +306,6 @@ export const wordFragmentShader = /* glsl */ `
 
     if (alpha < 0.04) discard;
 
-    gl_FragColor = vec4(tex.rgb * vColor, alpha);
+    gl_FragColor = vec4(vColor, alpha);
   }
 `;
